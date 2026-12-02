@@ -4,6 +4,7 @@ const statuses = ['draft', 'pending', 'accepted', 'assigned', 'in_progress', 'co
 const projectTabs = {
     inprogress: ['accepted', 'assigned', 'in_progress'],
     pending: ['pending'],
+    completed: ['completed', 'cancelled'],
     all: statuses
 };
 const priorities = ['low', 'medium', 'high', 'critical'];

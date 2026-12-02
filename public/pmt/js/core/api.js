@@ -1,0 +1,54 @@
+// Session storage and authenticated API client.
+const sessionKey = 'dmap.pmt.session';
+const apiBase = new URL('../', location.href);
+let session = null;
+let sessionVersion = 0;
+const signOutHandlers = [];
+
+try { session = JSON.parse(sessionStorage.getItem(sessionKey)); } catch { sessionStorage.removeItem(sessionKey); }
+
+export const getSession = () => session;
+
+export function setSession(value) {
+    session = value;
+    sessionVersion++;
+    if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value));
+    else sessionStorage.removeItem(sessionKey);
+}
+
+export function onSignOut(handler) { signOutHandlers.push(handler); }
+
+export function endSession(reason = '') {
+    setSession(null);
+    for (const handler of signOutHandlers) handler(reason);
+}
+
+export async function api(endpoint, options = {}) {
+    const version = sessionVersion;
+    const headers = new Headers(options.headers);
+    if (session) headers.set('Authorization', 'Bearer ' + session.accessToken);
+    let body = options.body;
+    if (body && !(body instanceof FormData) && typeof body === 'object') {
+        headers.set('Content-Type', 'application/json');
+        body = JSON.stringify(body);
+    }
+    let response;
+    try {
+        response = await fetch(new URL(endpoint, apiBase), { ...options, body, headers, signal: options.signal || AbortSignal.timeout(45000) });
+    } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw new Error(error.name === 'TimeoutError' ? 'The server took too long to respond.' : 'Could not reach DMap. Check your connection and try again.');
+    }
+    const payload = await response.json().catch(() => null);
+    if (version !== sessionVersion) throw Object.assign(new Error('Your session changed.'), { stale: true });
+    if (response.status === 401 && session) {
+        endSession('Your session ended. Sign in again.');
+        throw Object.assign(new Error('Your session ended.'), { stale: true });
+    }
+    if (!response.ok || payload?.success !== true) {
+        throw new Error(response.status >= 500 ? 'DMap could not complete the request. Try again later.'
+            : payload?.error || payload?.message || 'The server did not return the expected response.');
+    }
+    return payload;
+}
+

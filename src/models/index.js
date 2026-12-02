@@ -16,7 +16,7 @@ function defineModels(db) {
     const Division = define('Division', 'divisions', { name: T.STRING });
     const JobRole = define('JobRole', 'job_roles', { name: T.STRING });
     const Activity = define('Activity', 'division_activities', {
-        division_id: T.INTEGER, name: T.STRING, audience: T.STRING, starts_on: T.DATEONLY, ends_on: T.DATEONLY,
+        division_id: T.INTEGER, created_by: T.INTEGER, name: T.STRING, audience: T.STRING, starts_on: T.DATEONLY, ends_on: T.DATEONLY,
         activity_url: T.STRING, data_url: T.STRING, description: T.TEXT, remarks: T.TEXT, active: T.TINYINT
     });
     const UserDivision = define('UserDivision', 'user_division_memberships', { user_id: T.INTEGER, division_id: T.INTEGER });
@@ -41,11 +41,30 @@ function defineModels(db) {
         request_type_id: field(T.INTEGER, 'request_category_id'), project_id: field(T.INTEGER, 'project_category_id'),
         description: T.TEXT, about_project: field(T.TEXT, 'brief'), priority: T.STRING,
         remarks: T.TEXT, status: T.STRING, requested_at: T.DATE,
-        notification_alert: field(T.INTEGER, 'notification_pending'), is_deleted: field(T.TINYINT, 'archived')
+        notification_alert: field(T.INTEGER, 'notification_pending'), is_deleted: field(T.TINYINT, 'archived'),
+        updated_at: T.DATE
     });
     WorkRequest.belongsTo(User, { as: 'requester', foreignKey: 'user_id' });
+    const TaskCategory = define('TaskCategory', 'task_categories', { name: T.STRING });
     const Task = define('Task', 'tasks', {
-        project_id: T.INTEGER, name: T.STRING(255), status: T.STRING(30), archived: T.TINYINT, deadline: T.DATEONLY, review_stage: T.STRING(30)
+        project_id: T.INTEGER, task_category_id: T.INTEGER, name: T.STRING(255), description: T.TEXT, status: T.STRING(30),
+        archived: T.TINYINT, deadline: T.DATEONLY, review_stage: T.STRING(30), updated_at: T.DATE
+    });
+    Task.belongsTo(TaskCategory, { as: 'category', foreignKey: 'task_category_id' });
+    const LegacyTaskDetail = db.define('LegacyTaskDetail', {
+        task_id: { type: T.INTEGER, primaryKey: true }, details: T.JSON
+    }, { tableName: 'legacy_task_details', timestamps: false });
+    const ChangeRequest = define('ChangeRequest', 'change_requests', {
+        task_id: T.INTEGER, parent_change_id: T.INTEGER, requester_id: T.INTEGER, description: T.TEXT, status: T.STRING(30),
+        review_stage: T.STRING(30), deadline: T.DATEONLY, archived: T.TINYINT, created_at: T.DATE, updated_at: T.DATE
+    });
+    ChangeRequest.belongsTo(User, { as: 'requester', foreignKey: 'requester_id' });
+    const LegacyChangeDetail = db.define('LegacyChangeDetail', {
+        change_request_id: { type: T.INTEGER, primaryKey: true }, details: T.JSON
+    }, { tableName: 'legacy_change_details', timestamps: false });
+    const TaskReviewEvent = define('TaskReviewEvent', 'task_review_events', {
+        task_id: T.INTEGER, reviewer_id: T.INTEGER, stage: T.STRING(30), decision: T.STRING(30), reason: T.TEXT,
+        previous_stage: T.STRING(50), new_stage: T.STRING(50), reviewed_at: T.DATE
     });
     const RequestManager = define('RequestManager', 'project_managers', {
         work_request_id: field(T.INTEGER, 'project_id'), manager_id: T.INTEGER
@@ -60,7 +79,7 @@ function defineModels(db) {
         actor_id: T.INTEGER, actor_type: T.STRING(50), actor_name: T.STRING(255),
         previous_status: T.STRING(50), new_status: T.STRING(50), previous_data: T.TEXT('long'),
         next_data: T.TEXT('long'), comments: T.TEXT, related_manager_id: T.INTEGER,
-        related_user_name: T.STRING(255), created_at: T.DATE, updated_at: T.DATE
+        related_user_name: T.STRING(255), change_request_id: T.INTEGER, created_at: T.DATE, updated_at: T.DATE
     });
 
     const LoginAudit = define('LoginAudit', 'login_audit_events', {
@@ -69,7 +88,8 @@ function defineModels(db) {
     });
 
     return { LoginAudit, User, Department, Division, JobRole, Activity, UserDivision, RequestType, RequestDivision, ProjectType, ProjectReference, BriefOption,
-        WorkRequest, Task, RequestManager, RequestDocument, RequestHistory };
+        WorkRequest, Task, TaskCategory, LegacyTaskDetail, ChangeRequest, LegacyChangeDetail, TaskReviewEvent,
+        RequestManager, RequestDocument, RequestHistory };
 }
 
 module.exports = defineModels;

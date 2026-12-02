@@ -1,0 +1,75 @@
+/* Design tokens. Brand follows the DMap violet; everything else is derived. */
+:root {
+  --brand-50: #f3efff;
+  --brand-100: #e9e2ff;
+  --brand-200: #d3c6ff;
+  --brand-300: #b29cff;
+  --brand-400: #8b6bff;
+  --brand-500: #6a3df5;
+  --brand-600: #5a24e8;
+  --brand-700: #4a17c7;
+  --brand-800: #3a12a0;
+  --brand-900: #221066;
+  --grad: linear-gradient(135deg, #7c4dff 0%, #5a24e8 45%, #3b12b5 100%);
+
+  --bg: #eef0fb;
+  --bg-tint: radial-gradient(900px 620px at 92% -8%, rgba(150, 110, 255, .38) 0%, transparent 60%),
+    radial-gradient(760px 560px at -6% 32%, rgba(96, 165, 250, .30) 0%, transparent 60%),
+    radial-gradient(700px 520px at 60% 112%, rgba(244, 114, 182, .22) 0%, transparent 60%);
+  /* Glass surfaces */
+  --surface: rgba(255, 255, 255, .62);
+  --surface-solid: #ffffff;
+  --surface-2: rgba(255, 255, 255, .45);
+  --glass-border: rgba(255, 255, 255, .75);
+  --glass-blur: saturate(170%) blur(18px);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .85);
+  --line: rgba(120, 110, 170, .16);
+  --line-strong: rgba(120, 110, 170, .28);
+  --text: #17142a;
+  --text-2: #4d4866;
+  --muted: #8a85a3;
+
+  --ok: #15a34a;   --ok-bg: #e9f9ef;
+  --warn: #c27c06; --warn-bg: #fff6e0;
+  --danger: #dc2645; --danger-bg: #ffecef;
+  --info: var(--brand-600); --info-bg: var(--brand-50);
+
+  --r-sm: 10px;
+  --r: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+  --shadow-xs: 0 1px 2px rgba(23, 20, 42, .05);
+  --shadow-sm: 0 1px 2px rgba(23, 20, 42, .04), 0 4px 14px -6px rgba(46, 24, 120, .10);
+  --shadow: 0 2px 4px rgba(23, 20, 42, .04), 0 12px 32px -12px rgba(46, 24, 120, .22);
+  --shadow-lg: 0 24px 64px -20px rgba(46, 24, 120, .38);
+  --ring: 0 0 0 4px rgba(106, 61, 245, .18);
+
+  --font: "Inter", "SF Pro Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Display", "SF Pro Display", var(--font);
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --sidebar: 256px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e0c18;
+    --bg-tint: radial-gradient(1200px 600px at 100% -10%, #231a4a 0%, transparent 60%), radial-gradient(900px 500px at -10% 110%, #121a33 0%, transparent 55%);
+    --surface: rgba(30, 26, 56, .55);
+    --surface-solid: #1a1730;
+    --surface-2: rgba(36, 31, 66, .5);
+    --glass-border: rgba(255, 255, 255, .09);
+    --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .06);
+    --line: rgba(255, 255, 255, .08);
+    --line-strong: rgba(255, 255, 255, .16);
+    --text: #f2f0fb;
+    --text-2: #c4bfdc;
+    --muted: #8c86a8;
+    --brand-50: #241b4d;
+    --brand-100: #2d2160;
+    --ok-bg: #12301f; --warn-bg: #33270b; --danger-bg: #3a1520; --info-bg: #241b4d;
+    --info: #b29cff;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 18px -8px rgba(0, 0, 0, .5);
+    --shadow: 0 2px 4px rgba(0, 0, 0, .3), 0 16px 40px -14px rgba(0, 0, 0, .6);
+  }
+}

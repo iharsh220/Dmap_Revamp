@@ -1,0 +1,20 @@
+/* Activity cards. */
+.activity-card { position: relative; display: grid; gap: 14px; padding: 18px 22px; border-radius: var(--r-lg); transition: transform .3s var(--ease), box-shadow .3s; }
+.activity-card:hover { transform: translateY(-2px); box-shadow: var(--glass-shine), var(--shadow); }
+.activity-card:has(.menu:not([hidden])) { z-index: 25; }
+.activity-card > header { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.activity-card h3 { font-size: 1.05rem; }
+.ac-dates { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 14px; }
+.ac-dates > div:not(.ac-track) { display: grid; gap: 6px; }
+.ac-dates .end { justify-items: end; }
+.ac-dates small { color: var(--brand-600); font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.ac-track { height: 4px; margin-bottom: 13px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.ac-track span { display: block; height: 100%; width: 100%; background: var(--grad); transform-origin: left; animation: fill 1s var(--ease) both .2s; transform: scaleX(0); }
+.ac-countdown { color: var(--brand-700); font-size: .84rem; font-weight: 600; }
+.ac-links { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ac-links:empty { display: none; }
+.ac-links a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 11px; background: var(--brand-50); color: var(--brand-700); font-weight: 560; font-size: .88rem; transition: transform .2s var(--ease), background .2s; }
+.ac-links a:hover { transform: translateY(-1px); background: var(--brand-100); }
+.ac-links .icon { width: 16px; height: 16px; }
+.check-pills.radio .pill-check > span { min-width: 56px; justify-content: center; }
+.check-pills.radio .pill-check span .icon { display: none; }

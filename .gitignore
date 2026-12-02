@@ -6,3 +6,4 @@ storage/
 !database/**/*.sql
 database/import/*_with_data.sql
 database/import/.*.tmp
+.DS_Store

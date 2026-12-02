@@ -7,7 +7,7 @@ const path = require('node:path');
 const authRoutes = require('./modules/auth/routes');
 const emailDelivery = require('./modules/auth/email-delivery');
 const requestRoutes = require('./modules/work-requests/routes');
-const workspaceRoutes = require('./modules/workspace/routes');
+const workspaceRoutes = require('./modules/workspace');
 
 const readEnvironment = require('./config/environment');
 const apiErrors = require('./middleware/errors');
@@ -64,7 +64,7 @@ async function start() {
 
     const auth = authRoutes({ User: models.User, LoginAudit: models.LoginAudit, redis, delivery });
     router.use('/auth', auth.router);
-    router.use('/workspace', auth.authenticate, workspaceRoutes(models));
+    router.use('/workspace', auth.authenticate, workspaceRoutes(models, db));
     router.use(auth.authenticate, requestRoutes({ db, models, uploadDir }));
     app.use(prefix || '/', router);
     app.use((_req, res) => res.status(404).json({ success: false, error: 'Route not found.' }));

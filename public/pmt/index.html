@@ -2,213 +2,44 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121f38">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f1de0">
   <title>DMap · PMT Workspace</title>
-  <link rel="stylesheet" href="./workspace.css">
-  <script src="./workspace-panels.js" defer></script>
-  <script src="./workspace.js" defer></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%229%22 fill=%22%235a24e8%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-family=%22Arial%22 font-weight=%22800%22 font-size=%2219%22 fill=%22white%22 text-anchor=%22middle%22%3ED%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/pages/auth.css">
+  <link rel="stylesheet" href="./css/pages/projects.css">
+  <link rel="stylesheet" href="./css/pages/project-detail.css">
+  <link rel="stylesheet" href="./css/pages/new-request.css">
+  <link rel="stylesheet" href="./css/pages/activity.css">
+  <link rel="stylesheet" href="./css/pages/profile.css">
+  <script type="module" src="./js/app.js"></script>
 </head>
 <body>
-<section id="sign-in" class="sign-in" hidden>
-  <aside class="login-brand">
-    <div class="brand"><span class="mark">D</span> DMap</div>
-    <div class="login-intro">
-      <p>Product Management</p>
-      <h1>Creative work <em>starts here.</em></h1>
-    </div>
-    <div class="login-art" aria-hidden="true"><i></i><i></i><i></i></div>
-  </aside>
-  <main class="login-main">
-    <form id="login-form" class="login-form">
-      <h2>Sign in to DMap</h2>
-      <p>Use your work account to access your requests.</p>
-      <label>Work email<input name="email" type="email" autocomplete="username" required></label>
-      <div class="password-field">
-        <label for="login-password">Password</label>
-        <div class="password-control">
-          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
-          <button id="toggle-password" type="button" aria-label="Show password" aria-controls="login-password">
-            <span class="password-eye" aria-hidden="true"></span>
-          </button>
-        </div>
+  <div id="boot" class="boot" aria-hidden="true"><span class="logo-mark">D</span></div>
+
+  <!-- Signed-out area: rendered by features/auth -->
+  <section id="auth" class="auth" hidden></section>
+
+  <!-- Signed-in shell -->
+  <div id="app" class="app" hidden>
+    <aside class="sidebar" aria-label="Main">
+      <a class="brand" href="#/projects"><span class="logo-mark">D</span><span class="brand-word">Map</span></a>
+      <nav id="nav" class="nav">
+        <span class="nav-indicator" aria-hidden="true"></span>
+      </nav>
+      <div class="account">
+        <span id="account-avatar" class="avatar" aria-hidden="true"></span>
+        <div class="account-text"><strong id="account-name"></strong><small>PMT workspace</small></div>
+        <button id="sign-out" class="icon-btn" type="button" aria-label="Sign out" title="Sign out"></button>
       </div>
-      <button class="auth-link forgot-link" type="button" data-auth-view="forgot">Forgot password?</button>
-      <p id="login-error" class="notice error" role="alert" hidden></p>
-      <button class="primary" type="submit">Sign in</button>
-      <div class="auth-footer"><span>New to DMap?</span> <button class="auth-link" type="button" data-auth-view="register">Create your account here.</button></div>
-    </form>
-    <form id="register-form" class="login-form" data-endpoint="register" hidden>
-      <h2>Create your account</h2>
-      <p>Verify your work email to submit your account for approval.</p>
-      <label>Full name<input name="name" autocomplete="name" maxlength="100" required></label>
-      <label>Work email<input name="email" type="email" autocomplete="email" maxlength="100" required></label>
-      <label>Password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
-      <p class="password-hint">Use at least 12 characters.</p>
-      <p id="register-message" class="notice" role="status" hidden></p>
-      <button class="primary" type="submit">Create account</button>
-      <button class="auth-link" type="button" data-auth-view="login">Back to sign in</button>
-    </form>
-    <form id="forgot-form" class="login-form" data-endpoint="forgot-password" hidden>
-      <h2>Forgot password?</h2>
-      <p>Enter your work email to request a password reset link.</p>
-      <label>Work email<input name="email" type="email" autocomplete="email" maxlength="100" required></label>
-      <p id="forgot-message" class="notice" role="status" hidden></p>
-      <button class="primary" type="submit">Send reset link</button>
-      <button class="auth-link" type="button" data-auth-view="login">Back to sign in</button>
-    </form>
-    <form id="reset-form" class="login-form" data-endpoint="reset-password" hidden>
-      <h2>Reset password</h2>
-      <label>New password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
-      <label>Confirm password<input name="confirmation" type="password" autocomplete="new-password" minlength="12" required></label>
-      <p id="reset-message" class="notice" role="status" hidden></p>
-      <button class="primary" type="submit">Save new password</button>
-      <button class="auth-link" type="button" data-auth-view="login">Back to sign in</button>
-    </form>
-    <form id="verify-form" class="login-form" data-endpoint="verify-registration" hidden>
-      <h2>Verify your work email</h2>
-      <p>Confirm your email to submit your account for approval.</p>
-      <p id="verify-message" class="notice" role="status" hidden></p>
-      <button class="primary" type="submit">Verify email</button>
-      <button class="auth-link" type="button" data-auth-view="login">Back to sign in</button>
-    </form>
-  </main>
-</section>
-<div id="workspace" class="workspace" hidden>
-  <aside class="sidebar">
-    <div class="brand"><span class="mark">D</span> DMap</div>
-    <nav aria-label="PMT workspace">
-      <button id="list-view" type="button" aria-controls="request-list"><span class="nav-icon stack" aria-hidden="true"></span>Projects</button>
-      <button id="team-view" type="button" aria-controls="team-projects"><span class="nav-icon team-icon" aria-hidden="true"></span>My Team</button>
-      <button id="activity-view" type="button" aria-controls="activity-page"><span class="nav-icon activity-icon" aria-hidden="true"></span>Activity</button>
-      <button id="profile-view" type="button" aria-controls="profile-page"><span class="nav-icon profile-icon" aria-hidden="true"></span>Profile</button>
-    </nav>
-    <div class="account"><span id="avatar" aria-hidden="true"></span><div><strong id="account-name"></strong><button id="logout" type="button">Sign out</button></div></div>
-  </aside>
-  <main class="shell">
-    <header class="topbar"><span>PMT workspace</span></header>
-    <div class="content">
-      <p id="workspace-message" class="notice" role="status" hidden></p>
-      <section id="new-request">
-        <header class="page-title projects-hero"><div><h1>New work request</h1><p>Give the creative team a clear brief.</p></div><button id="cancel-new" class="hero-action" type="button">Back to projects</button></header>
-        <form id="request-form" class="request-form">
-          <div class="form-sections">
-            <section class="panel">
-              <h2>Project details</h2>
-              <div class="fields">
-                <label class="wide">Project name <span class="required">*</span><input name="project_name" required maxlength="255" placeholder="e.g. Product launch campaign"></label>
-                <label>Brand<input name="brand" maxlength="50" placeholder="Brand or product name"></label>
-                <label>Priority<select name="priority"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
-                <label>Request type <span class="required">*</span><select name="request_type_id" required disabled><option value="">Loading request types…</option></select></label>
-                <label>Project type<select name="project_id" disabled><option value="">Select a request type first</option></select></label>
-              </div>
-              <p id="catalog-error" class="notice error" role="alert" hidden></p>
-              <button id="retry-catalog" type="button" class="secondary" hidden>Retry loading options</button>
-            </section>
-            <section class="panel">
-              <h2>Creative brief</h2>
-              <div class="fields">
-                <label class="wide">Description <span class="required">*</span><textarea name="description" rows="5" maxlength="12000" required aria-describedby="brief-word-count" placeholder="What should the team create? Include objectives and deliverables."></textarea><span id="brief-word-count" class="field-note">0 / 100 words · minimum 10</span></label>
-                <fieldset><legend>Output devices</legend><div id="devices" class="choices"></div></fieldset>
-                <fieldset><legend>Target audience</legend><div id="audiences" class="choices"></div></fieldset>
-                <label class="wide">Remarks<textarea name="remarks" rows="2" maxlength="12000" placeholder="Add any other context"></textarea></label>
-              </div>
-            </section>
-          </div>
-          <aside class="request-aside">
-            <section class="panel">
-              <h2>Attachments</h2>
-              <div class="upload"><span class="upload-icon" aria-hidden="true">↑</span><label for="documents">Choose files</label><input id="documents" name="documents" type="file" multiple aria-describedby="file-summary"><p id="file-summary" aria-live="polite">Optional. Up to 5 files, 10 MB each.</p></div>
-            </section>
-            <section class="panel submit-panel">
-              <h2>Send request</h2>
-              <p>Requests go to the creative team linked to the selected request type.</p>
-              <p id="submit-error" class="notice error" role="alert" hidden></p>
-              <button id="submit-request" class="primary" type="submit" disabled>Review and submit</button>
-            </section>
-          </aside>
-        </form>
-      </section>
-      <section id="request-list" hidden>
-        <header class="page-title projects-hero">
-          <div><h1>Projects</h1><p>Follow your requests as the creative team turns them into tasks.</p></div>
-          <button id="projects-new" class="hero-action" type="button"><span aria-hidden="true">+</span> New request</button>
-        </header>
-        <section class="panel project-controls">
-          <div class="project-toolbar">
-            <div class="project-views" id="project-views" role="group" aria-label="Project status">
-              <button type="button" data-project-tab="inprogress" aria-pressed="true">In progress</button>
-              <button type="button" data-project-tab="pending" aria-pressed="false">Pending</button>
-              <button type="button" data-project-tab="all" aria-pressed="false">All projects</button>
-            </div>
-            <button id="refresh-projects" class="secondary" type="button">Refresh</button>
-          </div>
-          <form id="list-filters" class="list-filters">
-            <label class="project-search">Search<input type="search" name="search" maxlength="100" placeholder="Project or brand"></label>
-            <button class="secondary project-search-submit" type="submit">Search</button>
-            <details class="project-filter-options">
-              <summary>More filters</summary>
-              <div class="project-filter-fields">
-            <label>Status<select name="status"><option value="">All statuses</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="assigned">Assigned</option><option value="in_progress">In progress</option><option value="completed">Completed</option><option value="rejected">Rejected</option><option value="deferred">Deferred</option><option value="cancelled">Cancelled</option></select></label>
-            <label>Priority<select name="priority"><option value="">All priorities</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label>
-            <label>Sort<select name="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
-              </div>
-            </details>
-          </form>
-        </section>
-        <section class="project-results" aria-label="Project results">
-          <p id="list-status" role="status"></p>
-          <button id="retry-list" class="secondary" type="button" hidden>Retry</button>
-          <ul id="requests"></ul>
-          <div id="pagination" hidden><button id="previous" class="secondary" type="button">Previous</button><span id="page-number"></span><button id="next" class="secondary" type="button">Next</button></div>
-        </section>
-      </section>
-      <section id="team-projects" class="workspace-view" hidden>
-        <header class="page-title projects-hero"><div><h1>Team projects</h1><p>Projects shared within your divisions.</p></div></header>
-        <form id="team-search" class="panel section-search">
-          <label>Search<input name="search" type="search" maxlength="100" placeholder="Project or brand"></label>
-          <button class="secondary" type="submit">Search</button>
-        </form>
-        <p id="team-status" class="section-status" role="status"></p>
-        <ul id="team-results" class="project-list"></ul>
-        <div id="team-pagination" class="section-pagination" hidden><button id="team-previous" class="secondary" type="button">Previous</button><span id="team-page"></span><button id="team-next" class="secondary" type="button">Next</button></div>
-      </section>
-      <section id="activity-page" class="workspace-view" hidden>
-        <header class="page-title projects-hero"><div><h1>Activity</h1><p>See activities shared with your divisions.</p></div></header>
-        <form id="activity-search" class="panel section-search">
-          <label>Search<input name="search" type="search" maxlength="100" placeholder="Activity name"></label>
-          <button class="secondary" type="submit">Search</button>
-          <div id="activity-views" class="project-views" role="group" aria-label="Activity status"><button type="button" data-activity-tab="active" aria-pressed="true">Active</button><button type="button" data-activity-tab="archive" aria-pressed="false">Archive</button></div>
-        </form>
-        <p id="activity-status" class="section-status" role="status"></p>
-        <ul id="activity-results" class="project-list"></ul>
-        <div id="activity-pagination" class="section-pagination" hidden><button id="activity-previous" class="secondary" type="button">Previous</button><span id="activity-page-number"></span><button id="activity-next" class="secondary" type="button">Next</button></div>
-      </section>
-      <section id="profile-page" class="workspace-view" hidden>
-        <header class="page-title projects-hero"><div><h1>Profile</h1><p>Your DMap account and divisions.</p></div></header>
-        <p id="profile-status" class="section-status" role="status"></p>
-        <section id="profile-card" class="panel profile-card" hidden>
-          <h2 id="profile-name"></h2>
-          <dl id="profile-fields"></dl>
-        </section>
-        <div class="profile-actions">
-          <button id="completed-projects" class="secondary" type="button">Completed projects</button>
-          <button id="profile-logout" class="secondary" type="button">Sign out</button>
-        </div>
-      </section>
-    </div>
-  </main>
-</div>
-<dialog id="project-dialog" class="workspace-dialog" aria-labelledby="project-dialog-title">
-  <div class="dialog-header"><h2 id="project-dialog-title">Project details</h2><button class="secondary" type="button" data-close-dialog="project-dialog">Close</button></div>
-  <p id="project-dialog-status" role="status"></p><div id="project-dialog-body"></div>
-</dialog>
-<dialog id="confirm-request" class="workspace-dialog" aria-labelledby="confirm-title">
-  <div class="dialog-header"><h2 id="confirm-title">Submit work request?</h2></div>
-  <p id="confirm-request-name"></p>
-  <p>The selected creative team will receive your brief and attachments.</p>
-  <div class="dialog-actions"><button class="secondary" type="button" data-close-dialog="confirm-request">Back to brief</button><button class="primary" id="confirm-submit" type="button">Submit request</button></div>
-</dialog>
-<noscript>Enable JavaScript to use the DMap workspace.</noscript>
+    </aside>
+    <main id="view" class="view" tabindex="-1"></main>
+    <nav id="tabbar" class="tabbar" aria-label="Main"></nav>
+  </div>
+  <noscript>Enable JavaScript to use the DMap workspace.</noscript>
 </body>
 </html>

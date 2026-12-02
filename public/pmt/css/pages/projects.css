@@ -1,0 +1,55 @@
+/* Projects list, team list, completed list. */
+.project-card {
+  position: relative; display: grid; gap: 14px; padding: 18px 20px; border-radius: var(--r-lg); cursor: pointer; outline: none;
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .3s;
+}
+.project-card:hover, .project-card:focus-visible { transform: translateY(-3px); box-shadow: var(--glass-shine), var(--shadow); border-color: rgba(124, 77, 255, .35); }
+.pc-head { display: flex; align-items: center; gap: 12px; }
+.pc-title { display: grid; min-width: 0; flex: 1; }
+.pc-title h3 { font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-title small { color: var(--muted); font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expand-btn {
+  display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 9px; flex: none;
+  background: var(--text); color: var(--surface-solid); transition: transform .35s var(--spring), background .2s;
+}
+.expand-btn .icon { width: 16px; height: 16px; }
+.expand-btn:hover { background: var(--brand-600); }
+.project-card.expanded .expand-btn { transform: rotate(180deg); background: var(--brand-600); }
+.pc-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.go { display: grid; place-items: center; color: var(--brand-600); transition: transform .3s var(--ease); }
+.project-card:hover .go, .compact-card:hover .go, .team-card:hover .go { transform: translateX(5px); }
+.card-drawer { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
+.card-drawer > div { overflow: hidden; }
+.project-card.expanded .card-drawer { grid-template-rows: 1fr; }
+.card-tasks { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px dashed var(--line-strong); display: grid; gap: 4px; }
+.card-tasks li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: .9rem; }
+.card-tasks li:hover { background: var(--surface-2); }
+.card-tasks .ct-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-tasks small { color: var(--muted); text-transform: capitalize; }
+.card-tasks .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
+.card-tasks [data-state=completed] .dot { background: var(--ok); }
+.card-tasks [data-state=in_progress] .dot { background: var(--brand-500); animation: live 1.8s infinite; }
+
+.team-card, .compact-card {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--r-lg); cursor: pointer; outline: none;
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease), border-color .3s;
+}
+.team-card:hover, .compact-card:hover, .team-card:focus-visible, .compact-card:focus-visible { transform: translateY(-2px); box-shadow: var(--glass-shine), var(--shadow); border-color: rgba(124, 77, 255, .35); }
+.team-card { flex-direction: column; align-items: stretch; gap: 12px; }
+.tc-row { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.tc-progress { display: grid; gap: 8px; padding-left: 52px; }
+.tc-progress small { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: .8rem; }
+.segments.compact { height: 4px; }
+.tc-text, .cc-text { display: grid; min-width: 0; flex: 1; }
+.tc-text strong, .cc-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.tc-text small, .cc-text small { color: var(--muted); font-size: .84rem; }
+.tc-side { display: flex; align-items: center; gap: 8px; }
+.cc-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ok-bg); color: var(--ok); flex: none; }
+
+@media (max-width: 640px) {
+  .tc-progress { padding-left: 0; }
+  .project-card { padding: 16px; }
+  .pc-head .date-chip { font-size: .74rem; padding: 4px 8px; }
+  .tc-side .tag { display: none; }
+  .toolbar .segmented { flex: 1; }
+}
