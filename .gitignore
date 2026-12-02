@@ -1,0 +1,8 @@
+node_modules/
+.env*
+!.env.example
+storage/
+*.sql
+!database/**/*.sql
+database/import/*_with_data.sql
+database/import/.*.tmp

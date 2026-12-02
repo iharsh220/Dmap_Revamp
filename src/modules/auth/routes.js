@@ -1,0 +1,119 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const { createHash, randomBytes } = require('node:crypto');
+const { rateLimit } = require('express-rate-limit');
+const { mountAccountRecovery, digest } = require('./account-recovery');
+const recordLogin = require('./login-audit');
+
+const sessionSeconds = 8 * 60 * 60;
+const dummyHash = bcrypt.hashSync('unused', 10);
+const keyFor = token => 'dmap:session:' + createHash('sha256').update(token).digest('hex');
+
+function logAuth(action, actorId = null) {
+    console.info(JSON.stringify({ event: action, actor_id: actorId, occurred_at: new Date().toISOString() }));
+}
+
+function authRoutes({ User, LoginAudit, redis, delivery }) {
+    const router = express.Router();
+    const accountFields = ['id', 'name', 'department_id', 'email_verified_status',
+        'account_status', 'lock_until', 'password_expires_at'];
+
+    function accountAccessError(user) {
+        const active = user.account_status === 'active' ||
+            (user.account_status === 'locked' && user.lock_until && new Date(user.lock_until) <= new Date());
+        if (Number(user.email_verified_status) !== 1) return 'Verify your work email before signing in.';
+        if (!active) {
+            return user.account_status === 'locked'
+                ? 'Your account is locked. Try again after the lock expires or contact your administrator.'
+                : 'Your account is inactive or awaiting approval. Contact your administrator.';
+        }
+        // if (user.password_expires_at && !(new Date(user.password_expires_at) > new Date())) {
+        //     return 'Your password has expired. Contact your administrator to reset it.';
+        // }
+        return null;
+    }
+
+    async function authenticate(req, res, next) {
+        const token = /^Bearer ([a-f0-9]{64})$/.exec(req.get('authorization') || '')?.[1];
+        if (!token) return res.status(401).json({ success: false, error: 'Sign in to continue.' });
+        const key = keyFor(token);
+        const stored = await redis.get(key);
+        const session = stored ? JSON.parse(stored) : null;
+        const user = session?.id ? await User.findByPk(session.id, { attributes: [...accountFields, 'password'], raw: true }) : null;
+        if (!user?.password || session.version !== digest(user.password) || accountAccessError(user)) {
+            return res.status(401).json({ success: false, error: 'Your session is no longer active.' });
+        }
+        delete user.password;
+        req.user = user;
+        req.sessionKey = key;
+        next();
+    }
+
+    async function loginStep(step, operation) {
+        try {
+            return await operation();
+        } catch (cause) {
+            const error = new Error('Sign-in service failed.', { cause });
+            error.operation = step;
+            throw error;
+        }
+    }
+
+    const loginLimit = rateLimit({
+        windowMs: 15 * 60 * 1000,
+        limit: 20,
+        standardHeaders: 'draft-8',
+        legacyHeaders: false,
+        message: { success: false, error: 'Too many sign-in attempts. Try again later.' }
+    });
+
+    router.post('/login', loginLimit, async (req, res) => {
+        const { identifier, password } = req.body ?? {};
+        if (typeof identifier !== 'string' || !identifier.trim() || identifier.length > 100 ||
+            typeof password !== 'string' || !password || Buffer.byteLength(password) > 256) {
+            return res.status(400).json({ success: false, error: 'Enter a valid work email and password.' });
+        }
+        const matches = await loginStep('login.account_lookup', () => User.findAll({
+            attributes: [...accountFields, 'password'], where: { email: identifier.trim() },
+            limit: 2, raw: true
+        }));
+        const [user] = matches;
+        const valid = await loginStep('login.password_check', () =>
+            bcrypt.compare(password, user?.password || dummyHash));
+        if (matches.length !== 1 || !user.password || !valid) {
+            await loginStep('login.audit_write', () =>
+                recordLogin(LoginAudit, req, 'invalid_credentials', matches.length === 1 ? user.id : null));
+            logAuth('sign_in_rejected');
+            return res.status(401).json({ success: false, error: 'Email or password is incorrect.' });
+        }
+        const accessError = accountAccessError(user);
+        if (accessError) {
+            await loginStep('login.audit_write', () => recordLogin(LoginAudit, req, 'account_denied', user.id));
+            logAuth('workspace_access_denied', user.id);
+            return res.status(403).json({ success: false, error: accessError });
+        }
+        const accessToken = randomBytes(32).toString('hex');
+        const sessionKey = keyFor(accessToken);
+        await loginStep('login.session_write', () => redis.set(sessionKey,
+            JSON.stringify({ id: user.id, version: digest(user.password) }), { EX: sessionSeconds }));
+        try {
+            await loginStep('login.audit_write', () => recordLogin(LoginAudit, req, 'success', user.id));
+        } catch (error) {
+            await redis.del(sessionKey).catch(() => console.error('Could not remove unused sign-in session.'));
+            throw error;
+        }
+        logAuth('signed_in', user.id);
+        res.json({ success: true, accessToken, user: { name: user.name } });
+    });
+
+    router.post('/logout', authenticate, async (req, res) => {
+        await redis.del(req.sessionKey);
+        logAuth('signed_out', req.user.id);
+        res.json({ success: true });
+    });
+
+    mountAccountRecovery(router, { User, redis, delivery, logAuth });
+    return { router, authenticate };
+}
+
+module.exports = authRoutes;
