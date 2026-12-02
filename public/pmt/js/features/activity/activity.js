@@ -38,7 +38,7 @@ export function renderActivity(page, query) {
         const kebab = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Activity actions', 'aria-haspopup': 'menu',
             onclick: e => { e.stopPropagation(); document.querySelectorAll('.activity-card .menu').forEach(m => { if (m !== menu) m.hidden = true; }); menu.hidden = !menu.hidden; } }, icon('kebab'));
         const days = activity.ends_on ? Math.round((Date.parse(activity.ends_on + 'T00:00:00Z') - Date.now()) / 86400000) : null;
-        return h('li', { class: 'activity-card', style: { '--i': i } },
+        return h('li', { class: 'activity-card spot', style: { '--i': i } },
             h('header', {}, h('span', { class: 'title-icon' }, icon('activity')), h('h3', {}, activity.name),
                 h('span', { class: 'pill ' + (activity.active ? 'ok' : 'muted') }, activity.active ? 'Active' : 'Archived'),
                 h('div', { class: 'menu-wrap push' }, kebab, menu)),

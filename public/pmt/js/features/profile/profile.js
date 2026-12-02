@@ -5,7 +5,8 @@ import { initials } from '../../core/format.js';
 import { toast } from '../../core/ui.js';
 
 // Modules from the reference profile menu that are not yet part of the revamp backend.
-const upcoming = [['book', 'Guidebook'], ['users', 'Medical Representative list'], ['stethoscope', 'Doctor list'], ['calendar', 'Apply Leave']];
+// Apply Leave is intentionally absent: it belongs to Digilabs staff only, never to PMT requesters.
+const upcoming = [['book', 'Guidebook'], ['users', 'Medical Representative list'], ['stethoscope', 'Doctor list']];
 
 export function renderProfile(page, { signOut }) {
     let alive = true;

@@ -42,7 +42,7 @@ export function renderNewRequest(page) {
     const submit = h('button', { type: 'submit', class: 'btn primary lg', disabled: true }, 'Submit');
     const form = h('form', { class: 'request-form', novalidate: true });
 
-    const section = (step, title, ...content) => h('section', { class: 'form-card', style: { '--i': step } },
+    const section = (step, title, ...content) => h('section', { class: 'form-card spot', style: { '--i': step } },
         h('header', {}, h('span', { class: 'step' }, String(step)), h('h2', {}, title)), content);
     const fieldBox = (labelText, key, control, ...after) => h('div', { class: 'field', dataset: { key } },
         h('span', { class: 'field-label' }, labelText, h('em', { class: 'req' }, ' *')), control, ...after, h('small', { class: 'field-error', hidden: true }));

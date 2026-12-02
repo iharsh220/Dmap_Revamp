@@ -58,18 +58,18 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
                 h('small', {}, ['Requested by ' + (data.requester.name || 'a teammate'), data.requester.divisions.join(', '), data.brand].filter(Boolean).join(' · '))),
             statusPill(data.status),
             team && data.own ? h('a', { class: 'btn ghost sm-btn', href: '#/projects/' + data.id }, 'Open as owner', icon('arrow'))
-                : !canReview ? h('span', { class: 'pill muted view-only' }, icon('eye'), 'View only') : null);
+                : !canReview ? h('span', { class: 'pill muted view-only' }, icon('eye'), 'View only') : '');
         const done = data.tasks.filter(t => t.status === 'completed').length;
         const total = data.tasks.length;
         const pct = total ? Math.round(done / total * 100) : 0;
         const pending = reviewItems().filter(inReview).length;
         const ring = h('div', { class: 'ring', style: { '--p': pct }, role: 'img', 'aria-label': pct + '% of tasks complete' }, h('strong', {}, pct + '%'));
         summary.replaceChildren(
-            h('div', { class: 'stat ring-stat' }, ring, h('div', {}, h('small', {}, 'Progress'), h('strong', {}, done + ' of ' + total + ' tasks'))),
+            h('div', { class: 'stat spot ring-stat' }, ring, h('div', {}, h('small', {}, 'Progress'), h('strong', {}, done + ' of ' + total + ' tasks'))),
             h('div', { class: 'stat' }, h('small', {}, 'Deadline'), h('strong', {}, formatDate(latestDeadline(data.tasks)) || (data.status === 'pending' ? 'Acceptance pending' : 'Not set'))),
             h('div', { class: 'stat' + (pending ? ' alert' : '') }, h('small', {}, team ? 'Awaiting client review' : 'Awaiting your review'), h('strong', {}, String(pending))),
             h('div', { class: 'stat' }, h('small', {}, 'Request type'), h('strong', {}, data.request_type || '—')),
-            total ? h('div', { class: 'stat wide' }, segmentBar(data.tasks, { compact: true })) : null);
+            total ? h('div', { class: 'stat wide' }, segmentBar(data.tasks, { compact: true })) : '');
     }
 
     function drawTabs() {
@@ -91,7 +91,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         if (!data.tasks.length) return emptyState(data.status === 'pending' ? 'Waiting for manager acceptance' : 'No tasks yet', 'Tasks appear here once the creative manager plans the work.', 'clock');
         return h('ul', { class: 'card-list' }, data.tasks.map((task, i) => {
             const due = dueLabel(task);
-            const row = h('li', { class: 'task-row', style: { '--i': i }, dataset: { state: task.status } },
+            const row = h('li', { class: 'task-row spot', style: { '--i': i }, dataset: { state: task.status } },
                 h('button', { type: 'button', class: 'task-main', 'aria-expanded': 'false', onclick: () => {
                     const open = row.classList.toggle('open');
                     row.querySelector('.task-main').setAttribute('aria-expanded', String(open));
@@ -108,7 +108,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
 
     function drawChanges() {
         if (!data.changes.length) return emptyState('No issues yet!', 'Change requests you raise from Output appear here.', 'checkCircle');
-        return h('ul', { class: 'card-list' }, data.changes.map((change, i) => h('li', { class: 'change-card', style: { '--i': i } },
+        return h('ul', { class: 'card-list' }, data.changes.map((change, i) => h('li', { class: 'change-card spot', style: { '--i': i } },
             h('div', { class: 'cc-head' }, h('strong', {}, change.task_name || 'Task'), statusPill(change.status || 'pending')),
             h('p', { class: 'prose' }, change.description || 'No description'),
             h('div', { class: 'cc-meta' }, change.category && h('span', {}, change.category), change.requester && h('span', {}, 'Raised by ' + change.requester),
@@ -151,7 +151,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
             const actions = pending && data.own && !team ? h('div', { class: 'oc-actions' },
                 h('button', { type: 'button', class: 'btn soft-warn', onclick: () => requestChange(item) }, 'Request Change'),
                 h('button', { type: 'button', class: 'btn primary', onclick: () => approve(item) }, icon('check'), 'Approve')) : null;
-            return h('li', { class: 'output-card' + (pending ? ' pending' : ''), style: { '--i': i } },
+            return h('li', { class: 'output-card spot' + (pending ? ' pending' : ''), style: { '--i': i } },
                 h('div', { class: 'oc-head' },
                     h('div', {}, h('h3', {}, h('span', { class: 'task-ico' }, icon('sparkle')), item.name, item.version ? h('span', { class: 'ver' }, item.version) : null,
                         pending ? h('span', { class: 'badge-warn', title: 'Awaiting your review' }, '!') : null),

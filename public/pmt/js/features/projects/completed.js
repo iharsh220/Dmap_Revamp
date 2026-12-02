@@ -20,7 +20,7 @@ export function renderCompleted(page) {
         try {
             const result = await api('work-requests/my-requests?' + new URLSearchParams({ tab: 'completed', page: target, limit: 15 }));
             if (mine !== version) return;
-            const cards = result.data.map((p, i) => h('li', { class: 'compact-card', style: { '--i': i }, tabindex: '0', role: 'link',
+            const cards = result.data.map((p, i) => h('li', { class: 'compact-card spot', style: { '--i': i }, tabindex: '0', role: 'link',
                 onclick: () => navigate('/projects/' + p.id), onkeydown: e => { if (e.key === 'Enter') navigate('/projects/' + p.id); } },
             h('span', { class: 'cc-icon' }, icon('checkCircle')),
             h('div', { class: 'cc-text' }, h('strong', {}, p.project_name), h('small', {}, [p.brand, formatDate(p.requested_at)].filter(Boolean).join(' · '))),

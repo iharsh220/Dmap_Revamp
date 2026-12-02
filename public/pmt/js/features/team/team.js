@@ -26,7 +26,7 @@ export function renderTeam(page, query) {
         const tasks = project.tasks || [];
         const reviews = tasks.filter(inReview).length;
         const owner = (project['requester.name'] || '').trim();
-        return h('li', { class: 'team-card', style: { '--i': i }, tabindex: '0', role: 'link', 'aria-label': 'Open ' + project.project_name,
+        return h('li', { class: 'team-card spot', style: { '--i': i }, tabindex: '0', role: 'link', 'aria-label': 'Open ' + project.project_name,
             onclick: open, onkeydown: e => { if (e.key === 'Enter') open(); } },
         h('div', { class: 'tc-row' },
             h('span', { class: 'avatar sm' }, initials(owner || '?')),

@@ -47,13 +47,16 @@ src/
       helpers.js                parseJson, readDate, readUrl
 public/pmt/                     PMT single-page app (no build step, ES modules)
   index.html                    shell + CSS links
-  css/tokens.css                colours, glass surfaces, radii, shadows, motion (light + dark)
+  css/tokens.css                "Aurora" design tokens per html[data-theme=dark|light]
   css/base.css, components.css, layout.css
   css/pages/*.css               one file per screen
   js/app.js                     entry: auth vs workspace, route table, nav
   js/router.js                  hash router (#/path?query)
   js/core/                      dom.js (h(), icons), api.js (session, fetch), ui.js (toast, modal,
-                                segmented tabs, skeletons), format.js (dates, words, debounce)
+                                segmented tabs + counts, skeletons), format.js (dates, words, debounce),
+                                theme.js (System default / Light / Dark, follows device live),
+                                palette.js (⌘K command palette + project search),
+                                effects.js (pointer spotlight on .spot cards, count-up, tilt)
   js/features/<module>/         auth, projects (list, detail, new-request, completed, shared),
                                 team, activity, profile
 database/                       v2 schema, migrations, import generators, reconciliation checks
@@ -61,6 +64,15 @@ docs/                           requirements, schema, audit, migration, handover
 ```
 
 To add a new screen, create `js/features/<name>/<name>.js` that exports `render<Name>(page, query)` and returns a cleanup function. Add `css/pages/<name>.css` and link it in `index.html`, then register the route in `js/app.js`. To add a new API, create `src/modules/<area>/*.routes.js` and mount it in that area's `index.js` or in `server.js`.
+
+## Design system ("Aurora")
+
+- The UI is dark-first glass. It has an animated aurora background and a grain overlay. Cards are frosted and carry a pointer spotlight: add the `spot` class to any card.
+- The shell is a top bar with the brand, a dock nav with a sliding indicator, a ⌘K search button, a theme menu and an account menu. On mobile a bottom dock replaces it.
+- Theme preference is stored in `localStorage['dmap.theme']`. The default is `system`, which follows the device and updates live.
+- Shortcuts: ⌘K / Ctrl+K opens the palette, and N starts a new request when not typing.
+- Projects landing: a greeting hero, then 4 KPI tiles (In progress, Pending, Need your approval, Due this week). Clicking a tile applies the matching tab and filter. Project cards sit in a 2-column grid.
+- Page changes use the View Transitions API where available. Every animation respects `prefers-reduced-motion`.
 
 ## PMT screens (reference parity)
 
@@ -75,7 +87,7 @@ The SPA uses these routes. Each matches the screen in the live app.
 | `#/team` | `/dashboard/pmt/myteam` | Division colleagues' projects with search. Cards show requester, brand, status, task bar, due date and pending approvals. |
 | `#/team/:id?tab=…` | `/dashboard/projectstatus/:id` (from My Team) | Same 4 tabs as project detail, but opens on Details & Resources and is read-only ("View only", no Approve/Request Change; output shows "Awaiting requester review"). Back returns to My Team. If the project is your own, an "Open as owner" link appears. The reference API returns "no access" for teammates here, so the revamp fixes that view. |
 | `#/activity?tab=active\|archive` | `/dashboard/pmt/activity` | Active / Archive tabs with live counts (API returns `counts`). Activity cards. The menu offers Edit and Archive/Restore. New opens a side sheet (name, visible to MR/AM/RM/ZM/HO/ALL, dates, links, description, comment, status). |
-| `#/profile`, `#/completed` | `/dashboard/pmt/profile`, `/dashboard/completedwork` | Identity card, Completed projects, and Log out. Guidebook, MR list, Doctor list and Apply Leave are marked "Soon" because they have no v2 tables yet. |
+| `#/profile`, `#/completed` | `/dashboard/pmt/profile`, `/dashboard/completedwork` | Identity card, Completed projects, and Log out. Guidebook, MR list and Doctor list are marked "Soon" because they have no v2 tables yet. **Apply Leave is Digilabs-only and must never appear for PMT.** |
 
 The live reference backend is `https://alembicdigilabs.in/digilabs/dmap/api`. It uses `work-requests/my-requests`, `work-requests/:id`, `work-requests/division/all`, `request-types`, `work-requests/about-project-options`, `salesusers/activities`, `salesusers/my_sales_users` and `salesusers/my_doctors`.
 

@@ -1,25 +1,29 @@
-/* Profile hero + menu list. */
+/* Profile: holographic identity card + glass menu. */
 .profile-hero {
-  position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 18px 20px; padding: 30px;
-  border-radius: var(--r-xl); color: #fff; background: linear-gradient(135deg, #3b12b5 0%, #5a24e8 45%, #8b5cf6 100%);
-  box-shadow: 0 30px 60px -28px rgba(59, 18, 181, .9); isolation: isolate; animation: rise .6s var(--ease);
+  position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 18px 22px; padding: clamp(24px, 3.5vw, 38px);
+  border-radius: var(--r-2xl); color: #fff; border: 1px solid rgba(255, 255, 255, .14);
+  background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 35%, #4338ca 65%, #0e7490 100%); box-shadow: 0 40px 80px -36px rgba(109, 40, 217, .9); animation: rise .7s var(--ease);
 }
-.ph-glow { position: absolute; z-index: -1; inset: auto -10% -60% 40%; height: 140%; border-radius: 50%; background: radial-gradient(circle, rgba(244, 114, 182, .55), transparent 60%); filter: blur(30px); animation: drift 12s ease-in-out infinite alternate; }
+.profile-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .18) 45%, transparent 60%); background-size: 250% 100%; animation: holo 6s ease-in-out infinite; }
+@keyframes holo { 0%, 100% { background-position: 120% 0; } 50% { background-position: -20% 0; } }
+.ph-glow { position: absolute; z-index: -1; inset: auto -10% -70% 35%; height: 150%; border-radius: 50%; background: radial-gradient(circle, rgba(244, 114, 182, .55), transparent 60%); filter: blur(30px); animation: a1 14s ease-in-out infinite alternate; }
+.profile-hero .avatar.xl { background: rgba(255, 255, 255, .16); color: #fff; border: 1px solid rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4); }
 .ph-text { display: grid; gap: 4px; min-width: 0; }
-.ph-text h1 { font-size: clamp(1.4rem, 1.1rem + 1vw, 1.9rem); }
+.ph-text h1 { font-size: clamp(1.5rem, 1.1rem + 1.4vw, 2.2rem); }
 .ph-text p { opacity: .85; }
 .ph-text .sk-title { width: 220px; height: 26px; }
-.ph-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .2); font-size: .92rem; }
-.menu-list { list-style: none; margin: 0; padding: 6px; border-radius: var(--r-xl); display: grid; gap: 2px; }
+.ph-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .2); font: 500 .9rem var(--mono); }
+.menu-list { list-style: none; margin: 0; padding: 6px; border-radius: var(--r-2xl); display: grid; gap: 2px; }
 .menu-list a, .menu-list button {
-  display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 16px; border: 0; border-radius: 16px; background: none;
-  color: var(--text); font-weight: 520; text-align: left; transition: background .2s, transform .2s var(--ease);
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 15px 16px; border: 0; border-radius: 18px; background: none;
+  color: var(--text); font-weight: 560; text-align: left; transition: background .25s, transform .25s var(--ease);
 }
-.menu-list a:hover, .menu-list button:hover { background: var(--brand-50); }
-.menu-list a:active, .menu-list button:active { transform: scale(.99); }
+.menu-list a:hover, .menu-list button:hover { background: var(--surface-hover); transform: translateX(4px); }
 .menu-list span:not(.icon):not(.soon) { flex: 1; }
-.menu-list .icon:first-child { color: var(--brand-600); }
+.menu-list .icon:first-child { display: grid; width: 38px; height: 38px; padding: 9px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); }
 .menu-list .danger, .menu-list .danger .icon:first-child { color: var(--danger); }
+.menu-list .danger .icon:first-child { background: var(--danger-bg); }
 .menu-list .danger:hover { background: var(--danger-bg); }
-.soon { padding: 2px 8px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: .72rem; font-weight: 600; }
+.menu-list .icon.go { color: var(--accent); }
+.soon { padding: 3px 9px; border-radius: 99px; border: 1px solid var(--border-strong); color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
 @media (max-width: 560px) { .profile-hero { grid-template-columns: 1fr; padding: 24px; } .ph-meta { flex-direction: column; align-items: flex-start; } }
