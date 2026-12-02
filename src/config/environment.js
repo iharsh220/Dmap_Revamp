@@ -11,8 +11,9 @@ function readEnvironment(env = process.env) {
         if (!Number.isInteger(value) || value < 1 || value > 65535) throw new Error('Invalid ' + name);
         return value;
     };
-    const prefix = (env.BASE_ROUTE || '').trim().replace(/\/+$/, '');
-    if (prefix && !/^\/(?:[\w-]+\/)*[\w-]+$/.test(prefix)) throw new Error('Invalid BASE_ROUTE');
+    const configuredBase = (env.BASE_ROUTE ?? '/digilabs/dmap').trim().replace(/\/+$/, '');
+    if (configuredBase && !/^\/(?:[\w-]+\/)*[\w-]+$/.test(configuredBase)) throw new Error('Invalid BASE_ROUTE');
+    const uiPrefix = configuredBase.replace(/\/api$/, '');
     const trustedProxies = (env.TRUST_PROXY_CIDRS || '').split(',').map(value => value.trim()).filter(Boolean);
     for (const proxy of trustedProxies) {
         const [address, bits, extra] = proxy.split('/');
@@ -24,10 +25,11 @@ function readEnvironment(env = process.env) {
     }
     return {
         trustedProxies,
-        port: integer('PORT', 1007), prefix,
+        port: integer('PORT', 1007), uiPrefix, apiPrefix: uiPrefix + '/api',
         database: { host: DB_HOST, port: integer('DB_PORT', 3306), name: DB_NAME, user: DB_USER, password: DB_PASSWORD },
         redis: REDIS_URL ? { url: REDIS_URL } : { password: REDIS_PASSWORD, socket: { host: REDIS_HOST, port: integer('REDIS_PORT', 6379) } },
-        uploadDir: env.UPLOAD_DIR || 'storage/request-files'
+        uploadDir: env.UPLOAD_DIR || 'storage/request-files',
+        legacyUploadDir: env.LEGACY_UPLOAD_DIR
     };
 }
 

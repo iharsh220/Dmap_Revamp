@@ -1,6 +1,6 @@
 // Session storage and authenticated API client.
 const sessionKey = 'dmap.pmt.session';
-const apiBase = new URL('../', location.href);
+const apiBase = new URL('../api/', location.href);
 let session = null;
 let sessionVersion = 0;
 const signOutHandlers = [];
@@ -23,7 +23,7 @@ export function endSession(reason = '') {
     for (const handler of signOutHandlers) handler(reason);
 }
 
-export async function api(endpoint, options = {}) {
+export async function api(endpoint, { responseType, ...options } = {}) {
     const version = sessionVersion;
     const headers = new Headers(options.headers);
     if (session) headers.set('Authorization', 'Bearer ' + session.accessToken);
@@ -38,6 +38,11 @@ export async function api(endpoint, options = {}) {
     } catch (error) {
         if (error.name === 'AbortError') throw error;
         throw new Error(error.name === 'TimeoutError' ? 'The server took too long to respond.' : 'Could not reach DMap. Check your connection and try again.');
+    }
+    if (responseType === 'blob' && response.ok) {
+        const blob = await response.blob();
+        if (version !== sessionVersion) throw Object.assign(new Error('Your session changed.'), { stale: true });
+        return blob;
     }
     const payload = await response.json().catch(() => null);
     if (version !== sessionVersion) throw Object.assign(new Error('Your session changed.'), { stale: true });

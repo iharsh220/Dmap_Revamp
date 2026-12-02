@@ -92,7 +92,7 @@ export function renderAuth(root, { reason = '', view = 'login', token = '', onSi
             try {
                 const result = await api('auth/login', { method: 'POST', body: { identifier: email.value.trim(), password: password.value, loginType: 'email' } });
                 if (!result.accessToken) throw new Error('DMap did not return a session.');
-                setSession({ accessToken: result.accessToken, name: result.user?.name });
+                setSession({ accessToken: result.accessToken, name: result.user?.name, workspace: result.user?.workspace });
                 form.classList.add('success');
                 setTimeout(onSignedIn, 260);
             } catch (err) {

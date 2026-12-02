@@ -30,9 +30,14 @@ export function projectCallout(project) {
     return h('span', { class: 'pill info' }, h('span', { class: 'live-dot' }), 'Project ongoing');
 }
 
+// Change requests use manager/artist sub-states; show them in plain words.
+const statusNames = { m_pending: 'Waiting for manager', m_accepted: 'Accepted by manager', u_pending: 'Assigned to artist',
+    u_accepted: 'Accepted by artist', on_hold: 'On hold' };
+
 export function statusPill(status) {
-    const tone = { completed: 'ok', pending: 'warn', in_progress: 'info', accepted: 'info', assigned: 'info', cancelled: 'muted', rejected: 'danger', deferred: 'warn' }[status] || 'muted';
-    return h('span', { class: 'pill ' + tone }, label(status));
+    const tone = { completed: 'ok', pending: 'warn', m_pending: 'warn', u_pending: 'info', m_accepted: 'info', u_accepted: 'info',
+        in_progress: 'info', accepted: 'info', assigned: 'info', cancelled: 'muted', rejected: 'danger', deferred: 'warn', on_hold: 'warn' }[status] || 'muted';
+    return h('span', { class: 'pill ' + tone }, statusNames[status] || label(status));
 }
 
 export function dateChip(value, tone = '') {

@@ -77,3 +77,25 @@ Reviewed the signed-in reference screens using Chrome. Added the four primary PM
 ## PMT task output walkthrough
 
 Opened a live reference project with manager-shared items awaiting PMT approval and inspected Tasks, Output, Change and Details & Resources. Confirmed review buttons appear in Output. Recorded the tab breakdown and distinction between task status and PMT review. No production mutations or revamp feature changes were made during this walkthrough.
+
+## DMap 3 database redesign
+
+Replaced the v2 schema with a new design ([DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)): 47 tables, every link a foreign key, and composite keys that tie changes, submissions, reviews, files and logs to their task and request. Added `submissions`, `reviews`, a unified `attachments` table (files and links from the PMT and artists), an append-only `activity_logs`, `task_delegations` and `manager_handovers`. Added the `v_work_request_access` view, so a newly appointed division manager sees all previous work. Triggers enforce same-division assignment and log immutability. `scripts/build-database.py` migrates all legacy data into one import file in about 10 seconds, with 39 informational exceptions and no data dropped ([DATA_MIGRATION.md](DATA_MIGRATION.md)). Updated PMT models, request creation, project detail, PMT review and auto-completion for the new tables. Removed the obsolete v2 schema, migrations, checks, generators and import files. The owner runs the live import. A started test import was stopped on request and left 47 empty tables that must be dropped first.
+
+## DMap 3 sales import collision
+
+The full import failed with MariaDB 1062 at the sales email unique key. Offline snapshot checks showed the same two directory rows share a SAP code too. Replaced both unique keys with lookup indexes, preserved the rows and their division links, and added four identity collision notes plus two post-import aggregate checks. Rebuilt the full import. A live database import was not run.
+
+## Attachment previews
+
+Added a shared image and PDF preview dialog to the uploader, project resources, change references and output lists. Added an authenticated blob endpoint with project and submission checks, safe local path resolution and byte-based file detection. The preview does not require database schema changes. Copied legacy binaries are resolved through LEGACY_UPLOAD_DIR.
+
+Chrome fixture tests passed at 1440px and 375px for stored images, embedded PDFs and previewing an image before upload. The endpoint test also verified denial for unauthorized brief access, an invalid stored path and an unshared submission. Syntax and diff checks passed. Live legacy file availability was not verified.
+
+## Separate sign-in and role routes
+
+Moved the common sign-in entry to /login/ and added /pmt/, /manager/ and /user/ routing under BASE_ROUTE. Login and session checks resolve the workspace from department and workflow role. Existing PMT deep links and legacy email-link paths remain supported. Manager and User have landing screens. They have no implemented feature dashboards in this change. No DB migration required.
+
+## Frontend and backend base paths
+
+Set the frontend base to /digilabs/dmap and mounted backend routes at /digilabs/dmap/api. Existing role-page URLs under /api redirect to the new locations. Updated the frontend API client and normalized older email login URLs. The running app passed read-only route checks and a validation-only login smoke check. No schema changes.

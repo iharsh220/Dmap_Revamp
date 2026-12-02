@@ -1,10 +1,11 @@
 // Project detail: Tasks, Change, Details & Resources and Output (PMT review) tabs.
 import { h, icon } from '../../core/dom.js';
 import { api } from '../../core/api.js';
-import { formatDate, label, dueLabel, bytes, words } from '../../core/format.js';
+import { formatDate, label, dueLabel, words } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast, modal } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
 import { segmentBar, statusPill, dateChip, latestDeadline, inReview } from './shared.js';
+import { attachmentList } from './file-preview.js';
 
 const tabNames = { tasks: 'Tasks', change: 'Change', details: 'Details & Resources', output: 'Output' };
 
@@ -45,8 +46,9 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
     }
 
     function reviewItems() {
-        const tasks = data.tasks.filter(t => inReview(t) || t.link).map(t => ({ ...t, kind: 'task' }));
-        const changes = data.changes.filter(c => inReview(c) || c.link).map(c => ({ ...c, kind: 'change', name: 'Change · ' + (c.task_name || 'Task') }));
+        const shared = item => inReview(item) || item.submission_id;
+        const tasks = data.tasks.filter(shared).map(t => ({ ...t, kind: 'task' }));
+        const changes = data.changes.filter(shared).map(c => ({ ...c, kind: 'change', name: 'Change ' + (c.version || '') + ' · ' + (c.task_name || 'Task') }));
         return [...tasks, ...changes].sort((a, b) => Number(inReview(b)) - Number(inReview(a)));
     }
 
@@ -109,8 +111,9 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
     function drawChanges() {
         if (!data.changes.length) return emptyState('No issues yet!', 'Change requests you raise from Output appear here.', 'checkCircle');
         return h('ul', { class: 'card-list' }, data.changes.map((change, i) => h('li', { class: 'change-card spot', style: { '--i': i } },
-            h('div', { class: 'cc-head' }, h('strong', {}, change.task_name || 'Task'), statusPill(change.status || 'pending')),
+            h('div', { class: 'cc-head' }, h('strong', {}, (change.version ? change.version + ' · ' : '') + (change.task_name || 'Task')), statusPill(change.status || 'pending')),
             h('p', { class: 'prose' }, change.description || 'No description'),
+            (change.reference_files || []).length ? attachmentList(change.reference_files, id) : null,
             h('div', { class: 'cc-meta' }, change.category && h('span', {}, change.category), change.requester && h('span', {}, 'Raised by ' + change.requester),
                 h('span', {}, formatDate(change.created_at)), change.review_stage && h('span', { class: 'pill muted xs' }, label(change.review_stage))))));
     }
@@ -138,7 +141,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
                 kv('Request type', data.request_type), kv('Project type', data.project_type), kv('Brand', data.brand),
                 kv('Description', h('p', { class: 'prose' }, data.description)), kv('Output devices', brief.output_devices),
                 kv('Target audience', brief.target_audience), kv('Remarks', data.remarks))),
-            accordion('Resources', true, data.files.length ? h('ul', { class: 'files' }, data.files.map(file => h('li', {}, icon('file'), h('span', {}, file.name), h('small', {}, bytes(file.size)))))
+            accordion('Resources', true, data.files.length ? attachmentList(data.files, id)
                 : h('p', { class: 'muted' }, data.own ? 'No attached files' : 'Attachments are visible to the requester only.')));
     }
 
@@ -157,7 +160,9 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
                         pending ? h('span', { class: 'badge-warn', title: 'Awaiting your review' }, '!') : null),
                     h('small', {}, item.category || '')),
                     dateChip(item.shared_at || item.updated_at)),
-                item.link ? h('a', { class: 'out-link', href: item.link, target: '_blank', rel: 'noopener noreferrer' }, icon('link'), h('span', {}, item.link)) : null,
+                ...(item.links || []).map(url => h('a', { class: 'out-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, icon('link'), h('span', {}, url))),
+                (item.files || []).length ? attachmentList(item.files, id) : null,
+                item.notes ? h('p', { class: 'prose muted' }, item.notes) : null,
                 actions || h('div', { class: 'oc-state' }, approved ? h('span', { class: 'pill ok' }, icon('checkCircle'), 'Approved')
                     : pending ? h('span', { class: 'pill warn' }, icon('clock'), 'Awaiting requester review')
                     : h('span', { class: 'pill muted' }, label(item.review_stage || 'shared'))));

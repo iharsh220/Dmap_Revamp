@@ -12,8 +12,8 @@ async function listRequests({ WorkRequest, Task, User }, ownerScope, filters, te
     if (priority) scope.priority = priority;
     if (requestType) scope.request_type_id = requestType;
     if (search) {
-        scope[Op.or] = ['name', 'brand'].map(name =>
-            where(fn('LEFT', col('WorkRequest.' + name), fn('CHAR_LENGTH', search)), search));
+        scope[Op.or] = ['title', 'brand'].map(column =>
+            where(fn('LEFT', col('WorkRequest.' + column), fn('CHAR_LENGTH', search)), search));
     }
     const { rows, count } = await WorkRequest.findAndCountAll({
         where: scope,
@@ -35,17 +35,20 @@ async function listRequests({ WorkRequest, Task, User }, ownerScope, filters, te
     return { data, pagination: { page, limit, total: count, total_pages: Math.ceil(count / limit) } };
 }
 
-async function findManagers({ RequestDivision, User, UserDivision }, requestType, transaction) {
+/** Current, active managers of every division the request type routes to. */
+async function findManagers({ RequestDivision, User, UserDivision, JobRole }, requestType, transaction) {
     const divisions = await RequestDivision.findAll({
         attributes: ['division_id'], where: { request_id: requestType }, raw: true, transaction
     });
+    if (!divisions.length) return [];
     return User.findAll({
         attributes: ['id', 'name'],
-        where: { job_role_id: [2, 3], account_status: 'active' },
-        include: [{
-            model: UserDivision, as: 'memberships', attributes: [], required: true,
-            where: { division_id: divisions.map(row => row.division_id) }
-        }],
+        where: { account_status: 'active' },
+        include: [
+            { model: JobRole, as: 'jobRole', attributes: [], required: true, where: { workflow_role: 'manager' } },
+            { model: UserDivision, as: 'memberships', attributes: [], required: true,
+                where: { division_id: divisions.map(row => row.division_id), left_at: null } }
+        ],
         transaction
     });
 }

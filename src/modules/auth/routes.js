@@ -4,6 +4,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { rateLimit } = require('express-rate-limit');
 const { mountAccountRecovery, digest } = require('./account-recovery');
 const recordLogin = require('./login-audit');
+const resolveWorkspace = require('./workspace');
 
 const sessionSeconds = 8 * 60 * 60;
 const dummyHash = bcrypt.hashSync('unused', 10);
@@ -13,9 +14,9 @@ function logAuth(action, actorId = null) {
     console.info(JSON.stringify({ event: action, actor_id: actorId, occurred_at: new Date().toISOString() }));
 }
 
-function authRoutes({ User, LoginAudit, redis, delivery }) {
+function authRoutes({ User, Department, JobRole, LoginAudit, redis, delivery }) {
     const router = express.Router();
-    const accountFields = ['id', 'name', 'department_id', 'email_verified_status',
+    const accountFields = ['id', 'name', 'department_id', 'job_role_id', 'email_verified_status',
         'account_status', 'lock_until', 'password_expires_at'];
 
     function accountAccessError(user) {
@@ -92,6 +93,7 @@ function authRoutes({ User, LoginAudit, redis, delivery }) {
             logAuth('workspace_access_denied', user.id);
             return res.status(403).json({ success: false, error: accessError });
         }
+        const workspace = await loginStep('login.workspace_lookup', () => resolveWorkspace(user, { Department, JobRole }));
         const accessToken = randomBytes(32).toString('hex');
         const sessionKey = keyFor(accessToken);
         await loginStep('login.session_write', () => redis.set(sessionKey,
@@ -103,7 +105,12 @@ function authRoutes({ User, LoginAudit, redis, delivery }) {
             throw error;
         }
         logAuth('signed_in', user.id);
-        res.json({ success: true, accessToken, user: { name: user.name } });
+        res.json({ success: true, accessToken, user: { name: user.name, workspace } });
+    });
+
+    router.get('/session', authenticate, async (req, res) => {
+        const workspace = await resolveWorkspace(req.user, { Department, JobRole });
+        res.json({ success: true, user: { name: req.user.name, workspace } });
     });
 
     router.post('/logout', authenticate, async (req, res) => {

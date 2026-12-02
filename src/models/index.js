@@ -1,95 +1,120 @@
+// Sequelize models for the DMap 3 schema (database/schema.sql).
+// Model attribute names stay stable for the app code; `field` maps them to the new columns.
 const { DataTypes: T } = require('sequelize');
 
 function defineModels(db) {
-    const define = (name, tableName, fields) => db.define(name, {
-        id: { type: T.INTEGER, primaryKey: true, autoIncrement: true },
+    const define = (name, tableName, fields, options = {}) => db.define(name, {
+        id: { type: T.INTEGER.UNSIGNED, primaryKey: true, autoIncrement: true },
         ...fields
-    }, { tableName, timestamps: false });
-
+    }, { tableName, timestamps: false, ...options });
     const field = (type, name) => ({ type, field: name });
-    const User = define('User', 'users', {
-        name: T.STRING(100), email: T.STRING(100), password: field(T.STRING(255), 'password_hash'),
-        job_role_id: T.INTEGER, department_id: T.INTEGER, email_verified_status: field(T.TINYINT, 'email_verified'),
-        account_status: T.STRING, lock_until: field(T.DATE, 'locked_until'), password_expires_at: T.DATE
-    });
-    const Department = define('Department', 'departments', { department_name: field(T.STRING, 'name') });
-    const Division = define('Division', 'divisions', { name: T.STRING });
-    const JobRole = define('JobRole', 'job_roles', { name: T.STRING });
-    const Activity = define('Activity', 'division_activities', {
-        division_id: T.INTEGER, created_by: T.INTEGER, name: T.STRING, audience: T.STRING, starts_on: T.DATEONLY, ends_on: T.DATEONLY,
-        activity_url: T.STRING, data_url: T.STRING, description: T.TEXT, remarks: T.TEXT, active: T.TINYINT
-    });
-    const UserDivision = define('UserDivision', 'user_division_memberships', { user_id: T.INTEGER, division_id: T.INTEGER });
-    User.hasMany(UserDivision, { as: 'memberships', foreignKey: 'user_id' });
 
-    const RequestType = define('RequestType', 'request_categories', {
-        request_type: field(T.STRING, 'name'), description: T.TEXT
+    // ---------------------------------------------------------------- organisation
+    const Department = define('Department', 'departments', { department_name: field(T.STRING(100), 'name'), is_active: T.TINYINT });
+    const Division = define('Division', 'divisions', { department_id: T.INTEGER.UNSIGNED, name: T.STRING(100), is_active: T.TINYINT });
+    const JobRole = define('JobRole', 'job_roles', { name: T.STRING(100), workflow_role: T.STRING(20) });
+    const User = define('User', 'users', {
+        name: T.STRING(100), email: T.STRING(100), phone: T.STRING(15), password: field(T.STRING(255), 'password_hash'),
+        department_id: T.INTEGER.UNSIGNED, job_role_id: T.INTEGER.UNSIGNED,
+        email_verified_status: field(T.TINYINT, 'email_verified'), account_status: T.STRING(20),
+        lock_until: field(T.DATE, 'locked_until'), password_expires_at: T.DATE, password_changed_at: T.DATE,
+        created_at: T.DATE, updated_at: T.DATE
     });
-    const RequestDivision = define('RequestDivision', 'category_divisions', {
-        request_id: field(T.INTEGER, 'request_category_id'), division_id: T.INTEGER
+    const UserDivision = define('UserDivision', 'user_divisions', {
+        user_id: T.INTEGER.UNSIGNED, division_id: T.INTEGER.UNSIGNED, joined_at: T.DATE, left_at: T.DATE
     });
-    const ProjectType = define('ProjectType', 'project_categories', { project_type: field(T.STRING, 'name') });
-    const ProjectReference = define('ProjectReference', 'category_projects', {
-        request_id: field(T.INTEGER, 'request_category_id'), project_id: field(T.INTEGER, 'project_category_id')
+    User.hasMany(UserDivision, { as: 'memberships', foreignKey: 'user_id' });
+    User.belongsTo(JobRole, { as: 'jobRole', foreignKey: 'job_role_id' });
+    const LoginAudit = define('LoginAudit', 'login_events', {
+        id: { type: T.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
+        user_id: T.INTEGER.UNSIGNED, outcome: T.STRING(24), ip_address: T.STRING(45), occurred_at: T.DATE(3)
+    });
+
+    // ---------------------------------------------------------------- catalogues
+    const RequestType = define('RequestType', 'request_types', { request_type: field(T.STRING(100), 'name'), description: T.TEXT });
+    const ProjectType = define('ProjectType', 'project_types', { project_type: field(T.STRING(100), 'name'), description: T.TEXT });
+    const TaskCategory = define('TaskCategory', 'task_types', { name: T.STRING(100) });
+    const RequestDivision = define('RequestDivision', 'request_type_divisions', {
+        request_id: field(T.INTEGER.UNSIGNED, 'request_type_id'), division_id: T.INTEGER.UNSIGNED
+    });
+    const ProjectReference = define('ProjectReference', 'request_type_project_types', {
+        request_id: field(T.INTEGER.UNSIGNED, 'request_type_id'), project_id: field(T.INTEGER.UNSIGNED, 'project_type_id')
     });
     const BriefOption = define('BriefOption', 'brief_options', {
-        type: field(T.STRING, 'option_group'), category: field(T.STRING, 'label')
+        type: field(T.STRING(30), 'option_group'), category: field(T.STRING(100), 'label'), sort_order: T.INTEGER
     });
 
-    const WorkRequest = define('WorkRequest', 'projects', {
-        user_id: field(T.INTEGER, 'requester_id'), project_name: field(T.STRING(255), 'name'), brand: T.STRING(100),
-        request_type_id: field(T.INTEGER, 'request_category_id'), project_id: field(T.INTEGER, 'project_category_id'),
-        description: T.TEXT, about_project: field(T.TEXT, 'brief'), priority: T.STRING,
-        remarks: T.TEXT, status: T.STRING, requested_at: T.DATE,
-        notification_alert: field(T.INTEGER, 'notification_pending'), is_deleted: field(T.TINYINT, 'archived'),
-        updated_at: T.DATE
+    // ---------------------------------------------------------------- workflow
+    const WorkRequest = define('WorkRequest', 'work_requests', {
+        user_id: field(T.INTEGER.UNSIGNED, 'requester_id'), project_name: field(T.STRING(255), 'title'), brand: T.STRING(100),
+        request_type_id: T.INTEGER.UNSIGNED, project_id: field(T.INTEGER.UNSIGNED, 'project_type_id'),
+        description: T.TEXT, about_project: field(T.JSON, 'brief'), priority: T.STRING(10), status: T.STRING(20),
+        remarks: T.TEXT, requested_at: T.DATE, completed_at: T.DATE,
+        notification_alert: field(T.TINYINT, 'needs_attention'), is_deleted: T.TINYINT, created_at: T.DATE, updated_at: T.DATE
     });
     WorkRequest.belongsTo(User, { as: 'requester', foreignKey: 'user_id' });
-    const TaskCategory = define('TaskCategory', 'task_categories', { name: T.STRING });
+    const RequestManager = define('RequestManager', 'work_request_managers', {
+        work_request_id: T.INTEGER.UNSIGNED, manager_id: T.INTEGER.UNSIGNED, assigned_by: T.INTEGER.UNSIGNED,
+        assigned_at: T.DATE, ended_at: T.DATE, end_reason: T.STRING(255)
+    });
     const Task = define('Task', 'tasks', {
-        project_id: T.INTEGER, task_category_id: T.INTEGER, name: T.STRING(255), description: T.TEXT, status: T.STRING(30),
-        archived: T.TINYINT, deadline: T.DATEONLY, review_stage: T.STRING(30), updated_at: T.DATE
+        project_id: field(T.INTEGER.UNSIGNED, 'work_request_id'), task_category_id: field(T.INTEGER.UNSIGNED, 'task_type_id'),
+        request_type_id: T.INTEGER.UNSIGNED, created_by: T.INTEGER.UNSIGNED, name: field(T.STRING(255), 'title'),
+        description: T.TEXT, status: T.STRING(20), review_stage: T.STRING(20), current_version: T.STRING(10),
+        deadline: T.DATEONLY, start_date: T.DATEONLY, end_date: T.DATEONLY, shared_with_pmt_at: T.DATE, completed_at: T.DATE,
+        archived: field(T.TINYINT, 'is_deleted'), created_at: T.DATE, updated_at: T.DATE
     });
     Task.belongsTo(TaskCategory, { as: 'category', foreignKey: 'task_category_id' });
-    const LegacyTaskDetail = db.define('LegacyTaskDetail', {
-        task_id: { type: T.INTEGER, primaryKey: true }, details: T.JSON
-    }, { tableName: 'legacy_task_details', timestamps: false });
+    const TaskAssignment = define('TaskAssignment', 'task_assignments', {
+        task_id: T.INTEGER.UNSIGNED, assignee_id: T.INTEGER.UNSIGNED, assigned_by: T.INTEGER.UNSIGNED,
+        assigned_at: T.DATE, accepted_at: T.DATE, ended_at: T.DATE
+    });
     const ChangeRequest = define('ChangeRequest', 'change_requests', {
-        task_id: T.INTEGER, parent_change_id: T.INTEGER, requester_id: T.INTEGER, description: T.TEXT, status: T.STRING(30),
-        review_stage: T.STRING(30), deadline: T.DATEONLY, archived: T.TINYINT, created_at: T.DATE, updated_at: T.DATE
+        work_request_id: T.INTEGER.UNSIGNED, task_id: T.INTEGER.UNSIGNED, parent_change_id: field(T.INTEGER.UNSIGNED, 'parent_id'),
+        requester_id: field(T.INTEGER.UNSIGNED, 'raised_by'), raised_by_role: T.STRING(10), version: T.STRING(10),
+        description: T.TEXT, status: T.STRING(20), review_stage: T.STRING(20), deadline: T.DATEONLY,
+        shared_with_pmt_at: T.DATE, completed_at: T.DATE, archived: field(T.TINYINT, 'is_deleted'),
+        created_at: T.DATE, updated_at: T.DATE
     });
     ChangeRequest.belongsTo(User, { as: 'requester', foreignKey: 'requester_id' });
-    const LegacyChangeDetail = db.define('LegacyChangeDetail', {
-        change_request_id: { type: T.INTEGER, primaryKey: true }, details: T.JSON
-    }, { tableName: 'legacy_change_details', timestamps: false });
-    const TaskReviewEvent = define('TaskReviewEvent', 'task_review_events', {
-        task_id: T.INTEGER, reviewer_id: T.INTEGER, stage: T.STRING(30), decision: T.STRING(30), reason: T.TEXT,
-        previous_stage: T.STRING(50), new_stage: T.STRING(50), reviewed_at: T.DATE
+    const Submission = define('Submission', 'submissions', {
+        work_request_id: T.INTEGER.UNSIGNED, task_id: T.INTEGER.UNSIGNED, change_request_id: T.INTEGER.UNSIGNED,
+        version: T.STRING(10), attempt: T.SMALLINT.UNSIGNED, submitted_by: T.INTEGER.UNSIGNED, submitted_at: T.DATE,
+        notes: T.TEXT, metrics: T.JSON, outcome: T.STRING(20), is_reconstructed: T.TINYINT
     });
-    const RequestManager = define('RequestManager', 'project_managers', {
-        work_request_id: field(T.INTEGER, 'project_id'), manager_id: T.INTEGER
+    const Review = define('Review', 'reviews', {
+        work_request_id: T.INTEGER.UNSIGNED, task_id: T.INTEGER.UNSIGNED, change_request_id: T.INTEGER.UNSIGNED,
+        submission_id: T.INTEGER.UNSIGNED, stage: T.STRING(10), reviewer_id: T.INTEGER.UNSIGNED, decision: T.STRING(20),
+        comment: T.TEXT, created_change_request_id: T.INTEGER.UNSIGNED, reviewed_at: T.DATE
     });
-    const RequestDocument = define('RequestDocument', 'work_files', {
-        work_request_id: field(T.INTEGER, 'project_id'), document_name: field(T.STRING(255), 'file_name'),
-        document_path: field(T.STRING(500), 'storage_key'), document_type: field(T.STRING(255), 'mime_type'),
-        document_size: field(T.INTEGER, 'size_bytes'), status: T.STRING
+    const Attachment = define('Attachment', 'attachments', {
+        work_request_id: T.INTEGER.UNSIGNED, task_id: T.INTEGER.UNSIGNED, change_request_id: T.INTEGER.UNSIGNED,
+        submission_id: T.INTEGER.UNSIGNED, context: T.STRING(20), kind: T.STRING(10), file_name: T.STRING(255),
+        storage_path: T.STRING(500), mime_type: T.STRING(255), size_bytes: T.INTEGER.UNSIGNED, url: T.STRING(1000),
+        version: T.STRING(10), uploaded_by: T.INTEGER.UNSIGNED, uploader_role: T.STRING(10), upload_status: T.STRING(10),
+        uploaded_at: T.DATE, legacy_source: T.STRING(40)
     });
-    const RequestHistory = define('RequestHistory', 'workflow_events', {
-        work_request_id: field(T.INTEGER, 'project_id'), task_id: T.INTEGER, action: T.STRING(100),
-        actor_id: T.INTEGER, actor_type: T.STRING(50), actor_name: T.STRING(255),
-        previous_status: T.STRING(50), new_status: T.STRING(50), previous_data: T.TEXT('long'),
-        next_data: T.TEXT('long'), comments: T.TEXT, related_manager_id: T.INTEGER,
-        related_user_name: T.STRING(255), change_request_id: T.INTEGER, created_at: T.DATE, updated_at: T.DATE
-    });
-
-    const LoginAudit = define('LoginAudit', 'login_audit_events', {
+    // Append-only history (database triggers reject UPDATE/DELETE).
+    const ActivityLog = define('ActivityLog', 'activity_logs', {
         id: { type: T.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
-        user_id: T.INTEGER, outcome: T.STRING(24), ip_address: T.STRING(45), occurred_at: T.DATE(3)
+        work_request_id: T.INTEGER.UNSIGNED, task_id: T.INTEGER.UNSIGNED, change_request_id: T.INTEGER.UNSIGNED,
+        submission_id: T.INTEGER.UNSIGNED, entity: T.STRING(20), action: T.STRING(100), actor_id: T.INTEGER.UNSIGNED,
+        actor_role: T.STRING(10), actor_name: T.STRING(255), from_status: T.STRING(40), to_status: T.STRING(40),
+        from_review_stage: T.STRING(40), to_review_stage: T.STRING(40), related_user_id: T.INTEGER.UNSIGNED,
+        comment: T.TEXT, details: T.JSON, created_at: T.DATE(3)
     });
 
-    return { LoginAudit, User, Department, Division, JobRole, Activity, UserDivision, RequestType, RequestDivision, ProjectType, ProjectReference, BriefOption,
-        WorkRequest, Task, TaskCategory, LegacyTaskDetail, ChangeRequest, LegacyChangeDetail, TaskReviewEvent,
-        RequestManager, RequestDocument, RequestHistory };
+    // ---------------------------------------------------------------- other modules
+    const Activity = define('Activity', 'division_activities', {
+        division_id: T.INTEGER.UNSIGNED, created_by: T.INTEGER.UNSIGNED, name: T.STRING(255), audience: T.STRING(5),
+        starts_on: T.DATEONLY, ends_on: T.DATEONLY, activity_url: T.STRING(500), data_url: T.STRING(500),
+        description: T.TEXT, remarks: T.TEXT, active: T.TINYINT
+    });
+
+    return { Department, Division, JobRole, User, UserDivision, LoginAudit,
+        RequestType, ProjectType, TaskCategory, RequestDivision, ProjectReference, BriefOption,
+        WorkRequest, RequestManager, Task, TaskAssignment, ChangeRequest, Submission, Review, Attachment, ActivityLog,
+        Activity };
 }
 
 module.exports = defineModels;

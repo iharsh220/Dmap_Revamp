@@ -17,12 +17,12 @@ The legacy full backend lives in the sibling folder `../DMap_New`, which serves 
 
 ```bash
 npm ci
-cp .env.example .env          # DB_*, REDIS_*, PMT_PUBLIC_URL, EMAIL_*
-npm run dev                   # http://localhost:1007/pmt/
+cp .env.example .env          # DB_*, REDIS_*, DMAP_LOGIN_URL, EMAIL_*
+npm run dev                   # http://localhost:1007/digilabs/dmap/login/
 npm run check                 # syntax check of src, public, scripts
 ```
 
-Startup does not migrate anything. The database must already have the v2 schema (`database/redesign/schema.sql` plus `database/migrations/*`).
+Startup does not migrate anything. The database must already have the DMap 3 schema. See **Database (DMap 3)** below to build and import it.
 
 `.env.e2e.local` (git-ignored) holds UAT test accounts for the PMT, the creative managers and the artists. Never commit it.
 
@@ -59,7 +59,12 @@ public/pmt/                     PMT single-page app (no build step, ES modules)
                                 effects.js (pointer spotlight on .spot cards, count-up, tilt)
   js/features/<module>/         auth, projects (list, detail, new-request, completed, shared),
                                 team, activity, profile
-database/                       v2 schema, migrations, import generators, reconciliation checks
+database/schema.sql             DMap 3 tables (47), keys, foreign keys, checks
+database/schema_rules.sql       access view, timeline view, triggers (applied after data)
+database/checks.sql             post-import counts + integrity checks
+database/import/                generated full import (git-ignored, contains password hashes)
+scripts/build-database.py       legacy dump -> database/import/dmap_full_import.sql
+scripts/import-database.js      import into an EMPTY database (uses .env connection)
 docs/                           requirements, schema, audit, migration, handover
 ```
 
@@ -92,25 +97,61 @@ The SPA uses these routes. Each matches the screen in the live app.
 
 The live reference backend is `https://alembicdigilabs.in/digilabs/dmap/api`. It uses `work-requests/my-requests`, `work-requests/:id`, `work-requests/division/all`, `request-types`, `work-requests/about-project-options`, `salesusers/activities`, `salesusers/my_sales_users` and `salesusers/my_doctors`.
 
-## Data rules already in v2 (`database/redesign/schema.sql`)
+## Database (DMap 3)
 
-- `projects` holds work requests, `tasks` holds tasks, and `change_requests` replaces the legacy `issue_assignments`. A change belongs to a task, and `parent_change_id` chains revisions.
-- `project_managers` keeps manager history (`ended_at`), and `task_managers` handles per-task responsibility. `manager_delegations` lets a lead cover a manager.
-- Tasks and changes carry their `review_stage`: `not_started → manager_review → pm_review → final_approved | change_requested`.
-- PMT review writes `tasks.review_stage`, `task_review_events` and `workflow_events`. Request change also creates a `change_requests` row.
-- Requester eligibility: any department except Digilabs, checked by department name in `src/middleware/requester-eligibility.js`.
+The database is a new design: new tables, every link a foreign key, append-only logs. The old **data** is migrated into it. For details see [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md), [docs/DATA_MIGRATION.md](docs/DATA_MIGRATION.md) and [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
-## Owner requirements still to implement (database / manager side)
+**Flow in tables:** `work_requests` → `tasks` (new work) → `submissions` (artist files and links in `attachments`) → `reviews` (manager, then PMT) → on a PMT change request, a new `change_requests` row (V2, V3…) runs the same cycle. Every step is appended to `activity_logs`.
 
-1. **Manager handover:** a manager who takes over a division or project must see all past projects, tasks, changes and events, including the ones the previous manager handled. Visibility must come from division and project scope through `category_divisions` and `project_managers` history, never from `created_by = me`.
-2. **Division-locked assignment:** a manager can assign tasks and changes only to users in their own division. The API must enforce this, ideally with a DB guard too.
-3. Rename every remaining "issue" to "change request" in the manager and artist modules when they are ported from `../DMap_New`.
-4. Port the manager and artist modules (accept/defer, task creation, assignment, submissions, manager review) onto v2 with the rules above.
+**Key rules (enforced in the database):**
+- A manager may assign only users of their own division (triggers on `task_assignments` and `change_request_assignments`). Cross-division help goes through `task_delegations`.
+- A new manager of a division sees all of that division's past work: `v_work_request_access` grants access by current division membership plus request routing. An explicit transfer goes in `manager_handovers`.
+- `activity_logs` cannot be updated or deleted.
+- File sharing: `attachments.context` is `request_brief` (PMT on the request), `change_brief` (PMT with a change) or `submission` (artist output). `kind` is `file` or `link`, or both on the same submission.
 
-The full requirements are in `DMap_Revamp_Requirements_Codex.pdf` and [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+### Import process (the owner runs this)
+
+```bash
+# 0. Target must be EMPTY. The 2 Dec test run left 47 empty tables in alembicdigilabs_Digi_dmap_revamp:
+#    drop and recreate it first (in phpMyAdmin or the mariadb client):
+#      DROP DATABASE alembicdigilabs_Digi_dmap_revamp;
+#      CREATE DATABASE alembicdigilabs_Digi_dmap_revamp CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+# 1. Build the file (about 10 seconds): schema + all data + rules
+python3 scripts/build-database.py alembicdigilabs_Digi_dmap_2nd_dec_2026.sql
+#    -> database/import/dmap_full_import.sql (about 140 MB)
+
+# 2a. Import with the mariadb client (recommended for speed)
+mariadb -h DB_HOST -u DB_USER -p alembicdigilabs_Digi_dmap_revamp < database/import/dmap_full_import.sql
+# 2b. ...or with the bundled Node importer (reads host/user/password from .env, refuses a non-empty DB)
+node scripts/import-database.js --database alembicdigilabs_Digi_dmap_revamp
+
+# 3. Verify: run database/checks.sql. Every "problem" count must be 0. 39 migration_exceptions are informational.
+
+# 4. Point the app at it: set DB_NAME=alembicdigilabs_Digi_dmap_revamp in .env, then npm run dev
+```
+
+- phpMyAdmin import also works, but the file is about 140 MB, so the server upload limit must allow it. The file contains `DELIMITER` blocks for the triggers, which the mariadb CLI and phpMyAdmin both understand.
+- Data loads in one transaction with foreign-key checks on: if anything is wrong, nothing is committed. Table creation itself is not transactional, so a failed import leaves empty tables. Drop them (step 0) before retrying.
+- The Node importer is slow over a remote connection (one round trip per statement). Use the mariadb client when you can.
+- Expected counts: work_requests 2,194 · tasks 2,812 · change_requests 1,836 · submissions 4,527 · reviews 11,036 · attachments 8,691 · activity_logs 33,423 · users 222.
+
+### App code on DMap 3
+
+The models in `src/models/index.js` map to the new tables. The model attribute names stay stable (for example `project_name` maps to the `title` column).
+- Request creation writes `attachments` (`request_brief`) and `activity_logs`.
+- PMT review writes `reviews`, updates the submission outcome, creates the next-version change request (status `m_pending`), logs everything and auto-completes the request when all live work is approved.
+- Project detail returns the latest submission per task and change, with all files, links and notes. There is also a new `GET /workspace/projects/:id/timeline`.
+
+## Owner requirements still to implement
+
+1. Manager module on DMap 3: accept and defer, create tasks, assign (the trigger enforces same division), delegate, review, change requests, and a handover UI that writes `manager_handovers`.
+2. Artist module: accept work, then submit with files and/or links (`submissions` + `attachments`), and rework.
+3. File download endpoint that authorises through `v_work_request_access` / the PMT rules.
+4. Production cutover: take a fresh dump, rebuild, import into a new empty database, run the checks, and copy the uploaded files storage.
 
 ## Testing notes
 
 - The UI was verified with a mock API at 1440 px, 390 px and 320 px: login, filters, detail tabs, approve and change dialogs, new request submit, team, activity sheet, profile and logout. There were no console or page errors and no horizontal overflow.
 - Workspace review and activity endpoints were verified with mocked models. The results covered approve, change request, already reviewed (409), non-owner (403), bad input (400) and cross-division activity (404).
-- Not yet run against the live v2 MariaDB and Redis.
+- DMap 3 import file was generated and split-checked offline (47 tables, 2 views, 4 triggers, 1,450 statements). A live import into `alembicdigilabs_Digi_dmap_revamp` was started and then stopped on the owner's request; the owner runs the import. App code on DMap 3 passes syntax and model-load checks but has not yet run against the imported database.

@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 function workspaceAccess({ UserDivision, WorkRequest }) {
     async function divisionsFor(userId) {
         const memberships = await UserDivision.findAll({
-            attributes: ['division_id'], where: { user_id: userId }, raw: true
+            attributes: ['division_id'], where: { user_id: userId, left_at: null }, raw: true
         });
         return memberships.map(row => row.division_id);
     }
@@ -12,7 +12,7 @@ function workspaceAccess({ UserDivision, WorkRequest }) {
     async function teammateIds(userId) {
         const divisions = await divisionsFor(userId);
         const memberships = await UserDivision.findAll({
-            attributes: ['user_id'], where: { division_id: { [Op.in]: divisions } }, raw: true
+            attributes: ['user_id'], where: { division_id: { [Op.in]: divisions }, left_at: null }, raw: true
         });
         return [...new Set(memberships.map(row => row.user_id))];
     }

@@ -8,7 +8,7 @@ Request creation resolves active manager and lead roles 2 and 3 via the request-
 
 ## Configuration and verification
 
-Install with `npm ci`. Copy `.env.example` to `.env`, point it to your migrated database and Redis,. Run `npm start`, then open `http://localhost:1007/pmt/` with the default port and no BASE_ROUTE prefix. Startup authenticates service connections. It does not import, migrate or synchronize tables.
+Install with `npm ci`. Copy `.env.example` to `.env`, point it to your migrated database and Redis,. Run `npm start`, then open `http://localhost:1007/digilabs/dmap/login/` with the default configuration. Startup authenticates service connections. It does not import, migrate or synchronize tables.
 
 `npm run check` passed. Chrome passed sign-in, form validation API feedback, attachment submission, listing and logout at 1440px and 375px against mock responses. Actual Express handlers passed using mocked SQL and Redis, including rejection of unauthorized access and file cleanup on a simulated insert error. Live MariaDB and Redis integration remains unverified. npm audit reports two moderate entries for Sequelize and its transitive UUID dependency.
 
@@ -22,7 +22,7 @@ Sign-in, sign-out, credential rejection and workspace-access denial emit structu
 
 The sign-in card includes Create your account and Forgot password. Registration requests verification by email. After verification, the account is created with pending status. An administrator must assign the proper department and approve the account before sign-in. An approval UI is outside the current PMT slice.
 
-Configure `PMT_PUBLIC_URL` to the sign-in URL ending in `/pmt/`, including `BASE_ROUTE` when configured. Use HTTPS outside local development. Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` and optionally `EMAIL_FROM`. SMTP uses TLS. No schema migration is required.
+Configure `DMAP_LOGIN_URL` to the sign-in URL ending in `/login/`, including `BASE_ROUTE` when configured. Use HTTPS outside local development. Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` and optionally `EMAIL_FROM`. SMTP uses TLS. No schema migration is required.
 
 Verification links expire after one hour and password reset links after 30 minutes. Redis stores the hashed token key and consumes it once. Password reset replaces the bcrypt hash and invalidates outstanding sessions and other reset links tied to the former password. Existing sessions from before this update require sign-in again. Account events are written to structured logs without secrets. 
 
@@ -30,7 +30,7 @@ Verification links expire after one hour and password reset links after 30 minut
 
 After a credential evaluation, the app writes an event in `login_audit_events` for a successful login, invalid credentials or an account-state denial. The row records UTC time, the observed IPv4/IPv6 address, outcome and a user ID when an account matched uniquely. Requests blocked by rate limiting or input validation remain outside this login audit. Passwords, tokens and the submitted identifier are excluded. A session is returned only after the successful login audit is written.
 
-Apply [002_login_audit.sql](../../database/migrations/002_login_audit.sql) to an existing v2 database before restarting. Fresh combined imports include the table. Inspect recent events with [login_audit_recent.sql](../../database/checks/login_audit_recent.sql). Keep access limited to authorized operators. Login audit starts when this release is deployed.
+Login audit rows are stored in `login_events`, which is part of the DMap 3 schema ([database/schema.sql](../../database/schema.sql)). Keep access limited to authorized operators.
 
 Set `TRUST_PROXY_CIDRS` only when a known reverse proxy forwards and sanitizes client address headers. Use its IP or the narrow actual proxy CIDR. Otherwise Express records the direct peer address. This also controls login rate-limit IP calculation.
 
@@ -42,4 +42,14 @@ Successful sign-in opens Projects, with In Progress as the default. The In Progr
 
 Projects uses full-width rows, expandable task summaries, a project detail dialog, and a callout for tasks at the PMT review stage. The detail response checks ownership or shared division membership. My Team shows non-draft projects from shared divisions. Profile reads the signed-in user's role, department and divisions and links to their completed projects. Activity is a read-only, division-scoped feed with Active and Archive views. New requests have a brief word count and a confirmation step before submission.
 
-Existing v2 databases can import [Activity setup with snapshot data](../../database/import/dmap_v2_activity_with_data.sql) to enable the Activity screen. The current combined v2 SQL includes it for fresh installs. Activity management, PMT review mutations, and the ancillary profile modules remain outside these screens.
+The Activity screen reads `division_activities` (DMap 3), which supports create, edit and archive/restore. PMT review writes `reviews` and `activity_logs` and creates the next-version change request. See [DATABASE_SCHEMA.md](../DATABASE_SCHEMA.md).
+
+## File preview
+
+Use **Preview** on a supported file selected for a new request or listed under Output, Change or Details & Resources. Images open in a dialog. PDFs use the browser's PDF viewer and also offer a new-tab link. Supported formats are PDF, PNG, JPEG, GIF and WebP, with a 25 MB preview limit for stored files.
+
+For existing attachments, the server verifies the file's project scope, upload status and type from its bytes. Request and change brief files require requester access. Submission previews require the work to have been shared with PMT or reviewed by PMT. New files read from `UPLOAD_DIR`. To enable previews for imported attachments, copy the legacy upload files and configure `LEGACY_UPLOAD_DIR`. Database import carries attachment paths and metadata. No SQL migration is needed for previews.
+
+## Sign-in and workspace URLs
+
+The application root redirects to `/login/`. With `BASE_ROUTE=/digilabs/dmap`, login and workspace URLs sit under that prefix, and APIs use `/digilabs/dmap/api`. A legacy value ending in `/api` is normalized. Old workspace entry URLs under `/api` redirect to their frontend counterparts. Successful sign-in routes non-Digilabs users to `/pmt/`, Digilabs users with the manager workflow role to `/manager/`, and other Digilabs users to `/user/`. Manager and User have separate landing screens while their feature dashboards are pending. Existing PMT deep links still work for eligible users. Session checks use the current database role and department on page load. Existing email link configuration using `PMT_PUBLIC_URL` ending in `/pmt/` is interpreted as the new login URL.

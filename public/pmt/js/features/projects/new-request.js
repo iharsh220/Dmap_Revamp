@@ -1,3 +1,4 @@
+import { localFilePreview } from './file-preview.js';
 // New Work Request: same fields and rules as the reference form, with a confirmation step.
 import { h, icon } from '../../core/dom.js';
 import { api } from '../../core/api.js';
@@ -107,6 +108,8 @@ export function renderNewRequest(page) {
 
     form.addEventListener('input', () => sync());
     form.addEventListener('focusout', event => {
+        // Let preview clicks finish before showing validation that can move the file row.
+        if (event.relatedTarget?.closest('.file-preview-btn')) return;
         const key = event.target.closest('[data-key]')?.dataset.key;
         if (key) { errors.set(key, true); sync(); }
     });
@@ -128,7 +131,7 @@ export function renderNewRequest(page) {
     }
 
     function drawFiles() {
-        fileList.replaceChildren(...files.map((file, i) => h('li', { style: { '--i': i } }, icon('file'), h('span', {}, file.name), h('small', {}, bytes(file.size)),
+        fileList.replaceChildren(...files.map((file, i) => h('li', { style: { '--i': i } }, icon('file'), h('span', {}, file.name), h('small', {}, bytes(file.size)), localFilePreview(file),
             h('button', { type: 'button', class: 'icon-btn sm', 'aria-label': 'Remove ' + file.name, onclick: () => { files.splice(i, 1); drawFiles(); } }, icon('close')))));
     }
 

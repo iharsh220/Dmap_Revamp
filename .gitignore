@@ -4,6 +4,7 @@ node_modules/
 storage/
 *.sql
 !database/**/*.sql
-database/import/*_with_data.sql
-database/import/.*.tmp
+# Generated full import contains user data and password hashes: never commit
+database/import/
 .DS_Store
+__pycache__/

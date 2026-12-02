@@ -1,8 +1,7 @@
 // App entry: decides between the signed-out screens and the workspace shell, and wires routes to features.
 import { $, h, icon } from './core/dom.js';
-import { api, getSession, onSignOut, endSession } from './core/api.js';
+import { api, getSession, onSignOut, endSession, setSession } from './core/api.js';
 import { initials } from './core/format.js';
-import { toast } from './core/ui.js';
 import { initTheme, setTheme, themePreference, themeOptions, onThemeChange } from './core/theme.js';
 import { initSpotlight } from './core/effects.js';
 import { initPalette } from './core/palette.js';
@@ -24,6 +23,42 @@ const navItems = [
 ];
 let routerStarted = false;
 let firstRender = true;
+const baseUrl = new URL('../', location.href);
+const workspaceLabels = { pmt: 'PMT workspace', manager: 'Manager workspace', user: 'User workspace' };
+const noticeKey = 'dmap.login.notice';
+
+function pageUrl(page, hash = '') {
+    const url = new URL(page + '/', baseUrl);
+    url.hash = hash;
+    return url;
+}
+
+function atPage(page) {
+    return location.pathname === pageUrl(page).pathname;
+}
+
+function goToWorkspace() {
+    const workspace = getSession()?.workspace;
+    if (!Object.hasOwn(workspaceLabels, workspace)) {
+        endSession('DMap could not determine which workspace to open. Sign in again.');
+        return;
+    }
+    if (!atPage(workspace)) {
+        location.replace(pageUrl(workspace, workspace === 'pmt' && location.hash.startsWith('#/') ? location.hash : ''));
+        return;
+    }
+    showWorkspace(workspace);
+}
+
+function goToLogin(reason = '', hash = '') {
+    if (atPage('login')) {
+        if (reason) history.replaceState(null, '', location.pathname);
+        showAuth(reason);
+    } else {
+        if (reason) sessionStorage.setItem(noticeKey, reason);
+        location.replace(pageUrl('login', hash));
+    }
+}
 
 initTheme();
 initSpotlight();
@@ -87,13 +122,29 @@ function paintThemeButton() {
             onclick: () => { setTheme(key); $('#theme-menu').hidden = true; } }, icon(themeIcons[key]), text)));
 }
 
-function showWorkspace() {
+function showWorkspace(workspace) {
     $('#auth').hidden = true;
     $('#auth').replaceChildren();
     $('#app').hidden = false;
     const name = getSession()?.name?.trim() || 'My account';
     $('#account-name').textContent = name;
     $('#account-avatar').textContent = initials(name);
+    $('#workspace-label').textContent = workspaceLabels[workspace];
+    document.title = workspaceLabels[workspace] + ' · DMap';
+    const isPmt = workspace === 'pmt';
+    for (const element of document.querySelectorAll('#nav, #tabbar, #open-palette, #account-menu a')) {
+        element.hidden = !isPmt;
+    }
+    for (const link of document.querySelectorAll('#app a.brand')) {
+        link.href = isPmt ? '#/projects' : pageUrl(workspace);
+    }
+    if (!isPmt) {
+        $('#view').replaceChildren(h('div', { class: 'page in' },
+            h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, workspaceLabels[workspace]), h('p', {}, 'Signed in as ' + name))),
+            h('p', { class: 'muted' }, 'This workspace is not available yet.'),
+            h('button', { class: 'btn ghost', type: 'button', onclick: signOut }, 'Sign out')));
+        return;
+    }
     if (!routerStarted) {
         routerStarted = true;
         startRouter();
@@ -106,10 +157,8 @@ function showAuth(reason = '', view = 'login', token = '') {
     $('#view').replaceChildren();
     const root = $('#auth');
     root.hidden = false;
-    renderAuth(root, { reason, view, token, onSignedIn: () => {
-        if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/projects?tab=inprogress');
-        showWorkspace();
-    } });
+    document.title = 'Login · DMap';
+    renderAuth(root, { reason, view, token, onSignedIn: goToWorkspace });
 }
 
 async function signOut() {
@@ -131,11 +180,7 @@ route('/activity', ({ query }) => mount('activity', page => renderActivity(page,
 route('/profile', () => mount('profile', page => renderProfile(page, { signOut })));
 fallback(() => navigate('/projects', { replace: true }));
 
-onSignOut(reason => {
-    if (reason) toast(reason, 'error');
-    history.replaceState(null, '', location.pathname + location.search);
-    showAuth(reason);
-});
+onSignOut(reason => goToLogin(reason));
 
 /* ---------- Shell wiring ---------- */
 buildNav();
@@ -172,17 +217,39 @@ $('#open-palette').addEventListener('click', openPalette);
 
 // "N" opens a new request when not typing.
 document.addEventListener('keydown', event => {
-    if (event.key.toLowerCase() !== 'n' || event.metaKey || event.ctrlKey || event.altKey || $('#app').hidden) return;
+    if (event.key.toLowerCase() !== 'n' || event.metaKey || event.ctrlKey || event.altKey || $('#app').hidden || getSession()?.workspace !== 'pmt') return;
     if (event.target.closest('input, textarea, select, [contenteditable], dialog')) return;
     navigate('/projects/new');
 });
 window.addEventListener('resize', () => setActiveNav($('#nav .active')?.dataset.nav));
 
-const link = emailLinkView();
-$('#boot').classList.add('done');
-setTimeout(() => $('#boot')?.remove(), 700);
-if (link) {
-    history.replaceState(null, '', location.pathname + location.search);
-    showAuth('', link.view, link.token);
-} else if (getSession()?.accessToken) showWorkspace();
-else showAuth();
+async function initialize() {
+    const link = emailLinkView();
+    const notice = sessionStorage.getItem(noticeKey) || '';
+    sessionStorage.removeItem(noticeKey);
+    if (link) {
+        if (!atPage('login')) {
+            location.replace(pageUrl('login', location.hash));
+            return;
+        }
+        history.replaceState(null, '', location.pathname + location.search);
+        showAuth('', link.view, link.token);
+    } else if (getSession()?.accessToken) {
+        try {
+            const { user } = await api('auth/session', { signal: AbortSignal.timeout(10000) });
+            setSession({ ...getSession(), name: user.name, workspace: user.workspace });
+            goToWorkspace();
+        } catch (error) {
+            if (!error.stale) endSession(error.message);
+        }
+    } else if (atPage('login')) {
+        showAuth(notice);
+    } else {
+        goToLogin(notice, atPage('pmt') && location.hash.startsWith('#/') ? location.hash : '');
+    }
+}
+
+initialize().finally(() => {
+    $('#boot').classList.add('done');
+    setTimeout(() => $('#boot')?.remove(), 700);
+});

@@ -4,7 +4,7 @@ const path = require('node:path');
 const { badRequest, readText } = require('../../middleware/validation');
 
 const { findManagers } = require('./repository');
-const requestHistory = require('./history');
+const activityLogger = require('./history');
 
 async function readBrief(body, BriefOption, transaction) {
     const value = readText(body, 'about_project', 4000);
@@ -24,7 +24,7 @@ async function readBrief(body, BriefOption, transaction) {
 }
 
 function workRequestService({ db, models, uploadDir }) {
-    const { WorkRequest, ProjectReference, BriefOption, RequestManager, RequestHistory, RequestDocument } = models;
+    const { WorkRequest, ProjectReference, BriefOption, RequestManager, ActivityLog, Attachment } = models;
     async function create(user, input, files = []) {
         const { project, brand, description, remarks, requestType, projectType, priority, body } = input;
         const savedFiles = [];
@@ -44,19 +44,17 @@ function workRequestService({ db, models, uploadDir }) {
                     description, priority, remarks
                 };
                 const request = await WorkRequest.create({
-                    ...inputData, about_project: brief ? JSON.stringify(brief) : null, user_id: user.id,
+                    ...inputData, about_project: brief, user_id: user.id,
                     status: 'pending', requested_at: new Date(), notification_alert: 1
                 }, { transaction });
-                const record = requestHistory(RequestHistory, request.id, user, transaction);
-                await record('created', { new_status: request.status, nextData: { ...inputData, about_project: brief } });
+                const log = activityLogger(ActivityLog, request.id, user, transaction);
+                await log('created', { toStatus: request.status, details: { ...inputData, brief } });
+                const now = new Date();
                 await RequestManager.bulkCreate(managers.map(manager => ({
-                    work_request_id: request.id, manager_id: manager.id
+                    work_request_id: request.id, manager_id: manager.id, assigned_at: now
                 })), { transaction });
                 for (const manager of managers) {
-                    await record('manager_assigned', {
-                        related_manager_id: manager.id, related_user_name: manager.name,
-                        nextData: { manager_id: manager.id }
-                    });
+                    await log('manager_routed', { relatedUserId: manager.id, details: { manager_name: manager.name } });
                 }
 
                 for (const file of files) {
@@ -69,15 +67,14 @@ function workRequestService({ db, models, uploadDir }) {
                     } finally {
                         await handle.close();
                     }
-                    const document = await RequestDocument.create({
-                        work_request_id: request.id, document_name: file.originalname.slice(0, 255),
-                        document_path: key, document_type: file.mimetype.slice(0, 255),
-                        document_size: file.size, status: 'uploaded'
+                    const attachment = await Attachment.create({
+                        work_request_id: request.id, context: 'request_brief', kind: 'file',
+                        file_name: file.originalname.slice(0, 255), storage_path: key, mime_type: file.mimetype.slice(0, 255),
+                        size_bytes: file.size, uploaded_by: user.id, uploader_role: 'pmt', upload_status: 'uploaded', uploaded_at: now
                     }, { transaction });
-                    await record('document_uploaded', {
-                        comments: document.document_name,
-                        nextData: { document_id: document.id, name: document.document_name,
-                            type: document.document_type, size: document.document_size }
+                    await log('file_uploaded', {
+                        entity: 'attachment', comment: attachment.file_name,
+                        details: { attachment_id: attachment.id, mime_type: attachment.mime_type, size_bytes: attachment.size_bytes }
                     });
                 }
                 requestIdAwaitingCommit = request.id;
