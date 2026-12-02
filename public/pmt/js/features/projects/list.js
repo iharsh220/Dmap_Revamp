@@ -1,7 +1,7 @@
 // Projects landing: search, In progress / Pending tabs, quick filter, task segment cards, auto refresh.
 import { h, icon } from '../../core/dom.js';
 import { api, getSession } from '../../core/api.js';
-import { countUp, tilt } from '../../core/effects.js';
+import { countUp } from '../../core/effects.js';
 import { label, debounce, daysUntil } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
@@ -86,9 +86,7 @@ export function renderProjects(page, query) {
             h('p', { class: 'eyebrow' }, new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())),
             h('h1', {}, (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', ', h('span', { class: 'grad-text' }, firstName)),
             h('p', {}, 'Follow your requests as the creative team turns them into tasks.'),
-            h('div', { class: 'hero-actions' }, h('a', { class: 'btn primary', href: '#/projects/new' }, icon('plus'), 'New request'), refresh)),
-        h('div', { class: 'hero-orb', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
-    tilt(hero.querySelector('.hero-orb'), 10);
+            h('div', { class: 'hero-actions' }, h('a', { class: 'btn primary', href: '#/projects/new' }, icon('plus'), 'New request'), refresh)));
     kpis.addEventListener('click', event => {
         const key = event.target.closest('[data-kpi]')?.dataset.kpi;
         if (!key) return;

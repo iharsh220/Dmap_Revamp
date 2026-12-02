@@ -3,19 +3,19 @@
 .auth-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 100dvh; padding: 14px; gap: 14px; }
 .auth-art {
   position: relative; overflow: hidden; isolation: isolate; border-radius: 34px; display: flex; flex-direction: column; justify-content: flex-end; padding: clamp(32px, 4vw, 56px);
-  background: radial-gradient(120% 90% at 0% 0%, #2e1065 0%, #0b0918 55%), #0b0918; color: #fff; border: 1px solid rgba(255, 255, 255, .08);
+  background: linear-gradient(150deg, #6a35f0 0%, #5b21e6 45%, #3f16ab 100%); color: #fff; border: 0;
 }
 .auth-art::before { /* perspective grid floor */
   content: ""; position: absolute; inset: 45% -30% -20%; z-index: -1; transform: perspective(500px) rotateX(62deg);
-  background-image: linear-gradient(rgba(167, 139, 250, .22) 1px, transparent 1px), linear-gradient(90deg, rgba(167, 139, 250, .22) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(255, 255, 255, .12) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .12) 1px, transparent 1px);
   background-size: 54px 54px; -webkit-mask: linear-gradient(transparent, #000 40%, transparent); mask: linear-gradient(transparent, #000 40%, transparent);
   animation: grid-move 6s linear infinite;
 }
 @keyframes grid-move { to { background-position: 0 54px; } }
 .orb { position: absolute; z-index: -1; border-radius: 50%; filter: blur(60px); }
-.orb-a { width: 420px; height: 420px; background: #7c3aed; top: -140px; right: -60px; opacity: .8; animation: a1 16s ease-in-out infinite alternate; }
-.orb-b { width: 360px; height: 360px; background: #0891b2; bottom: 10%; left: -120px; opacity: .65; animation: a2 20s ease-in-out infinite alternate; }
-.orb-c { width: 240px; height: 240px; background: #db2777; top: 35%; left: 45%; opacity: .45; animation: a3 18s ease-in-out infinite alternate; }
+.orb-a { width: 420px; height: 420px; background: #8b5cf6; top: -140px; right: -60px; opacity: .8; animation: a1 16s ease-in-out infinite alternate; }
+.orb-b { width: 360px; height: 360px; background: #3f16ab; bottom: 10%; left: -120px; opacity: .6; animation: a2 20s ease-in-out infinite alternate; }
+.orb-c { width: 240px; height: 240px; background: #a78bfa; top: 35%; left: 45%; opacity: .3; animation: a3 18s ease-in-out infinite alternate; }
 .float-stack { position: absolute; inset: 7% 6% 38%; perspective: 1200px; }
 .float-card {
   position: absolute; width: min(240px, 44%); aspect-ratio: 1.55; padding: 18px; border-radius: 22px; display: grid; align-content: end; gap: 2px;
@@ -25,19 +25,19 @@
 }
 .float-card strong { font-size: 1.35rem; letter-spacing: -.03em; }
 .float-card small { opacity: .7; }
-.fc-mark { position: absolute; top: 16px; left: 18px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--grad); color: #0b0918; font-weight: 850; }
+.fc-mark { position: absolute; top: 16px; left: 18px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: #fff; color: #5b21e6; font-weight: 850; }
 .float-card.violet { top: 0; left: 2%; --r: -9deg; }
-.float-card.amber { top: 10%; right: 0; --r: 7deg; } .float-card.amber .fc-mark { background: var(--grad-warm); }
-.float-card.lime { bottom: 0; left: 12%; --r: 5deg; } .float-card.lime .fc-mark { background: linear-gradient(120deg, #34d399, #22d3ee); }
-.float-card.slate { bottom: 12%; right: 6%; --r: -5deg; } .float-card.slate .fc-mark { background: linear-gradient(120deg, #f9a8d4, #a78bfa); }
+.float-card.amber { top: 10%; right: 0; --r: 7deg; } 
+.float-card.lime { bottom: 0; left: 12%; --r: 5deg; } 
+.float-card.slate { bottom: 12%; right: 6%; --r: -5deg; } 
 @keyframes card-float {
   0%, 100% { transform: rotate(var(--r)) translate3d(0, 0, 0) rotateX(8deg) rotateY(-6deg); }
   50% { transform: rotate(calc(var(--r) * .5)) translate3d(0, -18px, 40px) rotateX(-4deg) rotateY(6deg); }
 }
 .art-copy { position: relative; display: grid; gap: 12px; max-width: 520px; animation: rise .9s var(--ease) .2s both; }
-.art-copy p { text-transform: uppercase; letter-spacing: .22em; font-size: .74rem; color: #c4b5fd; }
+.art-copy p { text-transform: uppercase; letter-spacing: .22em; font-size: .74rem; color: rgba(255, 255, 255, .75); }
 .art-copy h2 { font-size: clamp(2.2rem, 1.4rem + 2.6vw, 3.6rem); font-weight: 750; line-height: 1.02; letter-spacing: -.045em; }
-.art-copy em { font-style: normal; background: linear-gradient(100deg, #c4b5fd, #67e8f9 50%, #f9a8d4); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 6s ease-in-out infinite alternate; }
+.art-copy em { font-style: normal; background: linear-gradient(100deg, #fff, #e4dafc 50%, #fff); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 6s ease-in-out infinite alternate; }
 @keyframes sheen { to { background-position: 100% 0; } }
 
 .auth-main { display: grid; place-items: center; padding: 24px; }
@@ -47,7 +47,7 @@
   background: var(--surface); border: 1px solid var(--border); -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
   box-shadow: var(--shine), var(--shadow-lg); animation: modal-in .6s var(--spring);
 }
-.auth-card::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(167, 139, 250, .6), transparent 40%, transparent 60%, rgba(34, 211, 238, .5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.auth-card::before { display: none; content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(167, 139, 250, .6), transparent 40%, transparent 60%, rgba(34, 211, 238, .5)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .auth-logo { justify-self: center; display: inline-flex; align-items: center; gap: 10px; font-size: 2.2rem; font-weight: 850; letter-spacing: -.05em; color: var(--text); }
 .auth-card h1 { text-align: center; font-size: 1.75rem; }
 .auth-sub { text-align: center; color: var(--muted); margin-top: -10px; }

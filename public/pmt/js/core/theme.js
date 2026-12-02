@@ -24,7 +24,7 @@ function paint(animate) {
     const swap = () => {
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.themePref = preference;
-        document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#08070f' : '#f6f5fb');
+        document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'dark' ? '#111117' : '#f7f7fb');
     };
     if (animate && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
     else swap();

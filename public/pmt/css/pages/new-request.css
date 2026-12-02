@@ -3,10 +3,10 @@
 .form-card { display: grid; gap: 20px; padding: 26px; border-radius: var(--r-2xl); animation: rise .6s var(--ease) both; animation-delay: calc(var(--i) * 70ms); }
 .form-card > header { display: flex; align-items: center; gap: 14px; }
 .form-card > header h2 { font-size: 1.2rem; }
-.step { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--grad); color: #0b0918; font: 800 .9rem var(--mono); box-shadow: 0 8px 22px -8px rgba(139, 92, 246, .9); }
+.step { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--grad); color: var(--on-brand); font: 800 .9rem var(--mono); box-shadow: var(--shadow); }
 .meter { height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
 .meter-fill { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--danger); transition: width .4s var(--ease), background .3s; }
-.meter-fill[data-state=ok] { background: var(--grad); box-shadow: 0 0 12px rgba(167, 139, 250, .7); }
+.meter-fill[data-state=ok] { background: var(--grad); box-shadow: none; }
 .meter-fill[data-state=over] { background: var(--warn); }
 
 .choice-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
@@ -20,29 +20,29 @@
 .choice-card .tick { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border-strong); color: transparent; transition: all .35s var(--spring); }
 .choice-card .tick .icon { width: 14px; height: 14px; }
 .choice-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-.choice-card:has(input:checked) { border-color: var(--accent-line); background: linear-gradient(135deg, rgba(167, 139, 250, .18), transparent 70%), var(--field); box-shadow: var(--glow); }
-.choice-card:has(input:checked) .tick { background: var(--grad); border-color: transparent; color: #0b0918; transform: scale(1.15); }
+.choice-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: var(--glow); }
+.choice-card:has(input:checked) .tick { background: var(--grad); border-color: transparent; color: var(--on-brand); transform: scale(1.15); }
 .choice-card:has(input:focus-visible) { box-shadow: var(--ring); }
 
 .plan-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .plan-card { position: relative; display: grid; gap: 8px; padding: 20px; border-radius: 20px; cursor: pointer; background: var(--field); border: 1px solid var(--border); transition: all .3s var(--ease); }
 .plan-card input { position: absolute; opacity: 0; }
 .plan-card small { color: var(--muted); font-size: .84rem; }
-.plan-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: #0b0918; background: linear-gradient(135deg, #a7f3d0, #10b981); transition: transform .4s var(--spring); }
-.plan-card.tone-1 .plan-icon { background: linear-gradient(135deg, #c4b5fd, #6366f1); }
-.plan-card.tone-2 .plan-icon { background: linear-gradient(135deg, #fecdd3, #f43f5e); }
+.plan-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: var(--ok); background: var(--ok-bg); transition: transform .4s var(--spring); }
+.plan-card.tone-1 .plan-icon { background: var(--accent-soft); color: var(--accent); }
+.plan-card.tone-2 .plan-icon { background: var(--danger-bg); color: var(--danger); }
 .plan-card:hover { transform: translateY(-3px); border-color: var(--border-strong); }
-.plan-card:has(input:checked) { border-color: var(--accent-line); box-shadow: var(--glow); background: linear-gradient(135deg, rgba(167, 139, 250, .18), transparent 70%), var(--field); }
+.plan-card:has(input:checked) { border-color: var(--accent-line); box-shadow: var(--glow); background: var(--accent-soft); }
 .plan-card:has(input:checked) .plan-icon { transform: scale(1.12) rotate(-8deg); }
-.plan-card.tone-2:has(input:checked) { border-color: rgba(251, 113, 133, .5); box-shadow: 0 0 0 1px rgba(251, 113, 133, .4), 0 18px 40px -18px rgba(244, 63, 94, .7); background: linear-gradient(135deg, rgba(251, 113, 133, .16), transparent 70%), var(--field); }
+.plan-card.tone-2:has(input:checked) { border-color: rgba(251, 113, 133, .5); box-shadow: 0 0 0 1px rgba(251, 113, 133, .4), 0 18px 40px -18px rgba(244, 63, 94, .7); background: var(--danger-bg); }
 .plan-card:has(input:focus-visible) { box-shadow: var(--ring); }
 
 .dropzone {
   position: relative; display: grid; justify-items: center; gap: 8px; padding: 34px 20px; border-radius: 22px; text-align: center; overflow: hidden;
-  border: 1.5px dashed var(--accent-line); background: radial-gradient(80% 120% at 50% 0%, rgba(167, 139, 250, .14), transparent 70%), var(--field); transition: all .3s var(--ease);
+  border: 1.5px dashed var(--accent-line); background: var(--accent-soft); transition: all .3s var(--ease);
 }
 .dropzone small { color: var(--muted); }
-.drop-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--grad); color: #0b0918; box-shadow: 0 14px 30px -12px rgba(139, 92, 246, 1); transition: transform .45s var(--spring); }
+.drop-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--grad); color: var(--on-brand); box-shadow: var(--shadow); transition: transform .45s var(--spring); }
 .dropzone.over { border-style: solid; transform: scale(1.01); box-shadow: var(--glow); }
 .dropzone.over .drop-icon, .dropzone:hover .drop-icon { transform: translateY(-5px) scale(1.05); }
 .file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -54,4 +54,4 @@
   position: sticky; bottom: 14px; z-index: 10; display: grid; grid-template-columns: 1fr 2fr; gap: 12px; padding: 10px; border-radius: 22px;
   background: var(--surface-strong); border: 1px solid var(--border-strong); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: var(--shadow-lg);
 }
-@media (max-width: 860px) { .form-card { padding: 18px; } .plan-cards { grid-template-columns: 1fr; } .form-actions { bottom: 98px; } }
+@media (max-width: 860px) { .form-card { padding: 18px; } .plan-cards { grid-template-columns: 1fr; } .form-actions { bottom: 80px; } }

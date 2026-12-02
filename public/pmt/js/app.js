@@ -57,10 +57,10 @@ function setActiveNav(section) {
         else link.removeAttribute('aria-current');
     }
     const active = $('#nav .active');
-    const indicator = $('#nav .dock-indicator');
+    const indicator = $('#nav .nav-indicator');
     if (active && indicator) {
-        indicator.style.width = active.offsetWidth + 'px';
-        indicator.style.transform = 'translateX(' + active.offsetLeft + 'px)';
+        indicator.style.height = active.offsetHeight + 'px';
+        indicator.style.transform = 'translateY(' + active.offsetTop + 'px)';
         indicator.style.opacity = '1';
     }
 }
@@ -71,7 +71,7 @@ function buildNav() {
     nav.querySelectorAll('a').forEach(link => link.remove());
     tabbar.replaceChildren();
     for (const [key, text, iconName] of navItems) {
-        nav.append(h('a', { href: '#/' + key, class: 'dock-link', dataset: { nav: key } }, icon(iconName), h('span', {}, text)));
+        nav.append(h('a', { href: '#/' + key, class: 'nav-link', dataset: { nav: key } }, icon(iconName), h('span', {}, text)));
         tabbar.append(h('a', { href: '#/' + key, class: 'tab-link', dataset: { nav: key } }, icon(iconName), h('span', {}, text)));
     }
 }

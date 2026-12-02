@@ -47,7 +47,7 @@ src/
       helpers.js                parseJson, readDate, readUrl
 public/pmt/                     PMT single-page app (no build step, ES modules)
   index.html                    shell + CSS links
-  css/tokens.css                "Aurora" design tokens per html[data-theme=dark|light]
+  css/tokens.css                design tokens (DMap purple, neutral surfaces) per html[data-theme=light|dark]
   css/base.css, components.css, layout.css
   css/pages/*.css               one file per screen
   js/app.js                     entry: auth vs workspace, route table, nav
@@ -65,14 +65,15 @@ docs/                           requirements, schema, audit, migration, handover
 
 To add a new screen, create `js/features/<name>/<name>.js` that exports `render<Name>(page, query)` and returns a cleanup function. Add `css/pages/<name>.css` and link it in `index.html`, then register the route in `js/app.js`. To add a new API, create `src/modules/<area>/*.routes.js` and mount it in that area's `index.js` or in `server.js`.
 
-## Design system ("Aurora")
+## Design system
 
-- The UI is dark-first glass. It has an animated aurora background and a grain overlay. Cards are frosted and carry a pointer spotlight: add the `spot` class to any card.
-- The shell is a top bar with the brand, a dock nav with a sliding indicator, a ⌘K search button, a theme menu and an account menu. On mobile a bottom dock replaces it.
-- Theme preference is stored in `localStorage['dmap.theme']`. The default is `system`, which follows the device and updates live.
+- The look is a calm management tool, not a showcase. It uses the DMap brand purple `#5b21e6` on neutral surfaces: white cards on `#f7f7fb` in light, and `#1a1a22` on `#111117` in dark. Status colours are soft tints. There are no neon gradients and no heavy glass; the aurora background is very faint.
+- The shell has a side panel on the left: brand, nav (Projects, My Team, Activity, Profile) with a sliding indicator, and the account menu at the bottom. A slim top bar holds ⌘K search and the theme menu. On mobile a bottom tab bar replaces the side panel.
+- Theme preference is stored in `localStorage['dmap.theme']`. Options are System default (the default, follows the device live), Light and Dark.
 - Shortcuts: ⌘K / Ctrl+K opens the palette, and N starts a new request when not typing.
-- Projects landing: a greeting hero, then 4 KPI tiles (In progress, Pending, Need your approval, Due this week). Clicking a tile applies the matching tab and filter. Project cards sit in a 2-column grid.
-- Page changes use the View Transitions API where available. Every animation respects `prefers-reduced-motion`.
+- Projects landing: a greeting banner, then 4 KPI tiles (In progress, Pending, Need your approval, Due this week). Clicking a tile applies the matching tab and filter. Cards sit in a 2-column grid.
+- Add the `spot` class to a card for a subtle pointer highlight. All motion respects `prefers-reduced-motion`.
+- All colours come from `css/tokens.css`. Change the palette there, not in page CSS.
 
 ## PMT screens (reference parity)
 
