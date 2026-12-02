@@ -4,13 +4,15 @@ import { api } from '../../core/api.js';
 import { debounce, initials, formatDate } from '../../core/format.js';
 import { skeleton, emptyState } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
+import { projectListView } from '../projects/project-list-view.js';
 import { statusPill, segmentBar, latestDeadline, inReview } from '../projects/shared.js';
 
 export function renderTeam(page, query) {
     let search = query.get('q') || '';
     let version = 0;
     let pageNo = 1;
-    const list = h('ul', { class: 'card-list' });
+    const list = projectListView({ card: row, kind: 'team' });
+    let records = [];
     const more = h('button', { type: 'button', class: 'btn ghost block', hidden: true, onclick: () => load(pageNo + 1) }, 'Load more');
     const input = h('input', { type: 'search', placeholder: 'Search for a project', value: search, maxlength: 100, 'aria-label': 'Search team projects' });
     const total = h('span', { class: 'count-chip' });
@@ -18,7 +20,7 @@ export function renderTeam(page, query) {
         h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Team Projects'), h('p', {}, 'Projects shared within your divisions.'))),
         h('label', { class: 'search' }, icon('search'), input),
         h('div', { class: 'toolbar' }, h('span', { class: 'chip-static' }, 'All projects', total)),
-        list, more);
+        list.element, more);
     input.addEventListener('input', debounce(() => { search = input.value.trim(); setQuery({ q: search }); load(1); }, 350));
 
     function row(project, i) {
@@ -41,22 +43,22 @@ export function renderTeam(page, query) {
 
     async function load(target) {
         const mine = ++version;
-        if (target === 1) list.replaceChildren(...skeleton(5, 'row'));
+        if (target === 1) list.feedback(...skeleton(5, 'row'));
         try {
             const params = new URLSearchParams({ page: target, limit: 15 });
             if (search) params.set('search', search);
             const result = await api('workspace/team-projects?' + params);
             if (mine !== version) return;
-            const rows = result.data.map((p, i) => row(p, i));
-            if (target === 1) list.replaceChildren(...(rows.length ? rows : [h('li', { class: 'empty-li' }, emptyState(search ? 'No matching projects' : 'No team projects yet', 'Projects from people in your divisions show up here.', 'team'))]));
-            else list.append(...rows);
+            records = target === 1 ? result.data : records.concat(result.data);
+            if (records.length) list.show(records);
+            else list.feedback(h('li', { class: 'empty-li' }, emptyState(search ? 'No matching projects' : 'No team projects yet', 'Projects from people in your divisions show up here.', 'team')));
             total.textContent = String(result.pagination?.total ?? '');
             pageNo = target;
             more.hidden = target >= (result.pagination?.total_pages || 1);
         } catch (error) {
-            if (mine === version && !error.stale) list.replaceChildren(h('li', { class: 'empty-li' }, emptyState('Could not load team projects', error.message, 'alert')));
+            if (mine === version && !error.stale) list.feedback(h('li', { class: 'empty-li' }, emptyState('Could not load team projects', error.message, 'alert')));
         }
     }
     load(1);
-    return () => { version++; };
+    return () => { version++; list.destroy(); };
 }

@@ -264,3 +264,33 @@ select option { background: var(--surface-solid); color: var(--text); }
 .segments li[data-state=waiting]::after { display: none; }
 @keyframes fill { to { transform: scaleX(1); } }
 @keyframes flow { to { background-position: -200% 0; } }
+
+/* Responsive data lists */
+.responsive-results { min-width: 0; }
+.table-surface {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+.data-table { width: 100%; min-width: 590px; border-collapse: collapse; text-align: left; font-size: .88rem; }
+.data-table th, .data-table td { padding: .75rem .95rem; vertical-align: middle; }
+.data-table th { background: var(--surface-hover); color: var(--muted); font-weight: 620; }
+.data-table td { border-top: 1px solid var(--border); }
+.data-table tbody tr:hover { background: var(--surface-hover); }
+.data-table td:first-child { width: 35%; }
+.data-table small { display: block; color: var(--muted); font-size: .8rem; }
+.table-project { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.table-project > div { min-width: 0; }
+.table-link { display: inline-block; color: var(--text); font-weight: 620; overflow-wrap: anywhere; }
+.table-link:hover { color: var(--accent); text-decoration: underline; }
+.table-drawer td { padding: 0 1rem .75rem; }
+.table-drawer .card-tasks { border-top: 0; padding-top: .45rem; }
+.table-actions { display: flex; gap: .35rem; }
+.table-actions .btn { padding: 0 .6rem; min-height: 36px; font-size: .81rem; }
+.table-activity summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.table-activity p, .table-activity .ac-links { margin: .45rem 0 0; }
+@media (max-width: 860px) {
+  .data-table th, .data-table td { padding: .65rem; }
+  .table-actions { flex-wrap: wrap; }
+}

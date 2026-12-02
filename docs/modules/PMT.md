@@ -53,3 +53,7 @@ For existing attachments, the server verifies the file's project scope, upload s
 ## Sign-in and workspace URLs
 
 The application root redirects to `/login/`. With `BASE_ROUTE=/digilabs/dmap`, login and workspace URLs sit under that prefix, and APIs use `/digilabs/dmap/api`. A legacy value ending in `/api` is normalized. Old workspace entry URLs under `/api` redirect to their frontend counterparts. Successful sign-in routes non-Digilabs users to `/pmt/`, Digilabs users with the manager workflow role to `/manager/`, and other Digilabs users to `/user/`. Manager and User have separate landing screens while their feature dashboards are pending. Existing PMT deep links still work for eligible users. Session checks use the current database role and department on page load. Existing email link configuration using `PMT_PUBLIC_URL` ending in `/pmt/` is interpreted as the new login URL.
+
+## Responsive lists
+
+Projects, My Team, Completed Projects and Activity use semantic tables at viewport widths of 700px and above. At narrower widths they use cards. Search, filtering and pagination share the same loaded records across layouts. Projects and My Team tables show a completion count and expandable task list for tasks shared with PMT, based on `shared_with_pmt_at`. The mobile project cards provide task progress segments. Activity rows retain edit and archive/restore actions.

@@ -27,7 +27,7 @@ async function listRequests({ WorkRequest, Task, User }, ownerScope, filters, te
     const taskProjects = rows.filter(row => row.status !== 'pending').map(row => row.id);
     const tasks = taskProjects.length ? await Task.findAll({
         where: { project_id: { [Op.in]: taskProjects }, archived: 0 },
-        attributes: ['id', 'project_id', 'name', 'status', 'deadline', 'review_stage'],
+        attributes: ['id', 'project_id', 'name', 'status', 'deadline', 'review_stage', 'shared_with_pmt_at'],
         order: [['project_id', 'ASC'], ['id', 'ASC']], raw: true
     }) : [];
     const grouped = Map.groupBy(tasks, task => task.project_id);

@@ -78,7 +78,8 @@
 .team-card:hover .icon.go, .compact-card:hover .icon.go { transform: translateX(4px); }
 .cc-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--ok-bg); color: var(--ok); flex: none; }
 
-@media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .hero { grid-template-columns: 1fr; } @media (max-width: 640px) {
+@media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .hero { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
   .tc-progress { padding-left: 0; }
   .project-card { padding: 16px; }
   .pc-head .date-chip { font-size: .72rem; padding: 4px 8px; }

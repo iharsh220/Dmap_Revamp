@@ -3,6 +3,7 @@ import { h, icon } from '../../core/dom.js';
 import { api } from '../../core/api.js';
 import { formatDate, debounce } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast, modal } from '../../core/ui.js';
+import { responsiveList } from '../../core/responsive-list.js';
 import { setQuery } from '../../router.js';
 
 const audiences = ['MR', 'AM', 'RM', 'ZM', 'HO', 'ALL'];
@@ -13,7 +14,8 @@ export function renderActivity(page, query) {
     let search = query.get('q') || '';
     let version = 0;
     let pageNo = 1;
-    const list = h('ul', { class: 'card-list' });
+    const list = responsiveList({ label: 'Activities', columns: ['Activity', 'Audience', 'Start date', 'End date', 'Status', 'Actions'], card, row });
+    let records = [];
     const more = h('button', { type: 'button', class: 'btn ghost block', hidden: true, onclick: () => load(pageNo + 1) }, 'Load more');
     const tabs = segmented([['active', 'Active', null, null], ['archive', 'Archive', null, null]], tab,
         value => { tab = value; setQuery({ tab: value === 'active' ? null : value }); load(1); }, 'Activity status');
@@ -22,7 +24,7 @@ export function renderActivity(page, query) {
         h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'Activity'), h('p', {}, 'Activities shared with your divisions.'))),
         h('label', { class: 'search' }, icon('search'), input),
         h('div', { class: 'toolbar' }, tabs),
-        list, more,
+        list.element, more,
         h('button', { type: 'button', class: 'fab', onclick: () => openSheet() }, icon('plus'), h('span', {}, 'New')));
     input.addEventListener('input', debounce(() => { search = input.value.trim(); setQuery({ q: search }); load(1); }, 350));
 
@@ -54,24 +56,38 @@ export function renderActivity(page, query) {
             h('footer', { class: 'ac-links' }, linkRow('Activity Link', activity.activity_url), linkRow('Data Link', activity.data_url)));
     }
 
+    function row(activity) {
+        const name = h('details', { class: 'table-activity' }, h('summary', {}, activity.name),
+            activity.description ? h('p', {}, activity.description) : null,
+            activity.remarks ? h('p', {}, activity.remarks) : null,
+            h('div', { class: 'ac-links' }, linkRow('Activity Link', activity.activity_url), linkRow('Data Link', activity.data_url)));
+        return h('tr', {},
+            h('td', {}, name), h('td', {}, activity.audience || '—'),
+            h('td', {}, formatDate(activity.starts_on) || '—'), h('td', {}, formatDate(activity.ends_on) || '—'),
+            h('td', {}, h('span', { class: 'pill ' + (activity.active ? 'ok' : 'muted') }, activity.active ? 'Active' : 'Archived')),
+            h('td', {}, h('div', { class: 'table-actions' },
+                h('button', { type: 'button', class: 'btn ghost', onclick: () => openSheet(activity) }, 'Edit'),
+                h('button', { type: 'button', class: 'btn ghost', onclick: () => toggleArchive(activity) }, activity.active ? 'Archive' : 'Restore'))));
+    }
+
     async function load(target) {
         const mine = ++version;
-        if (target === 1) list.replaceChildren(...skeleton(2));
+        if (target === 1) list.feedback(...skeleton(2));
         try {
             const params = new URLSearchParams({ tab, page: target });
             if (search) params.set('search', search);
             const result = await api('workspace/activities?' + params);
             if (mine !== version) return;
-            const cards = result.data.map((a, i) => card(a, i));
+            records = target === 1 ? result.data : records.concat(result.data);
             if (result.counts) { tabs.setCount('active', result.counts.active); tabs.setCount('archive', result.counts.archive); }
             const emptyText = search ? ['No activities found', 'Try a different activity name.']
                 : tab === 'active' ? ['No activities found', 'No active activities. Create one with the New button.'] : ['No activities found', 'No archived activities'];
-            if (target === 1) list.replaceChildren(...(cards.length ? cards : [h('li', { class: 'empty-li' }, emptyState(emptyText[0], emptyText[1], tab === 'active' ? 'activity' : 'archive'))]));
-            else list.append(...cards);
+            if (records.length) list.show(records);
+            else list.feedback(h('li', { class: 'empty-li' }, emptyState(emptyText[0], emptyText[1], tab === 'active' ? 'activity' : 'archive')));
             pageNo = target;
             more.hidden = target >= (result.pagination?.total_pages || 1);
         } catch (error) {
-            if (mine === version && !error.stale) list.replaceChildren(h('li', { class: 'empty-li' }, emptyState('Could not load activities', error.message, 'alert')));
+            if (mine === version && !error.stale) list.feedback(h('li', { class: 'empty-li' }, emptyState('Could not load activities', error.message, 'alert')));
         }
     }
 
@@ -141,5 +157,5 @@ export function renderActivity(page, query) {
     const closeMenus = () => document.querySelectorAll('.activity-card .menu').forEach(m => { m.hidden = true; });
     document.addEventListener('click', closeMenus);
     load(1);
-    return () => { version++; document.removeEventListener('click', closeMenus); };
+    return () => { version++; list.destroy(); document.removeEventListener('click', closeMenus); };
 }

@@ -99,3 +99,13 @@ Moved the common sign-in entry to /login/ and added /pmt/, /manager/ and /user/ 
 ## Frontend and backend base paths
 
 Set the frontend base to /digilabs/dmap and mounted backend routes at /digilabs/dmap/api. Existing role-page URLs under /api redirect to the new locations. Updated the frontend API client and normalized older email login URLs. The running app passed read-only route checks and a validation-only login smoke check. No schema changes.
+
+## Responsive tables and cards
+
+Added a shared responsive list renderer to Projects, My Team, Completed Projects and Activity. Chrome fixture workflows passed at 1440px, 768px and 375px, including task expansion, search, pagination and switching layouts on resize. Syntax and diff checks passed. No API or schema changes.
+
+## Shared tasks in project tables
+
+Replaced compact task progress segments with shared task names and statuses in the Projects and My Team tables. The Sequelize list includes the manager share timestamp and the table also computes its deadline and approval callout using shared tasks. Mobile cards keep their progress segments.
+
+The table presentation was adjusted after review. Restored the completion count and expandable tasks with no segmented progress bar in the table.

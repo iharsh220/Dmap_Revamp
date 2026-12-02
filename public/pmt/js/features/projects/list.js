@@ -2,10 +2,11 @@
 import { h, icon } from '../../core/dom.js';
 import { api, getSession } from '../../core/api.js';
 import { countUp } from '../../core/effects.js';
-import { label, debounce, daysUntil } from '../../core/format.js';
+import { debounce, daysUntil } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
 import { segmentBar, projectCallout, dateChip, latestDeadline, quickFilters, inReview } from './shared.js';
+import { projectListView, taskList } from './project-list-view.js';
 
 const tabs = { inprogress: 'In Progress', pending: 'Pending' };
 const empty = {
@@ -17,10 +18,7 @@ export function projectCard(project, { index = 0, showOwner = false } = {}) {
     const tasks = project.tasks || [];
     const open = () => navigate('/projects/' + project.id);
     const expand = h('button', { type: 'button', class: 'expand-btn', 'aria-expanded': 'false', 'aria-label': 'Show tasks for ' + project.project_name }, icon('plus'));
-    const taskList = h('ul', { class: 'card-tasks' }, tasks.map(task => h('li', { dataset: { state: task.status } },
-        h('span', { class: 'dot' }), h('span', { class: 'ct-name' }, task.name),
-        inReview(task) ? h('span', { class: 'pill danger xs' }, 'Needs approval') : h('small', {}, label(task.status)))));
-    const drawer = h('div', { class: 'card-drawer' }, h('div', {}, tasks.length ? taskList : h('p', { class: 'muted' }, 'No tasks yet.')));
+    const drawer = h('div', { class: 'card-drawer' }, h('div', {}, tasks.length ? taskList(tasks) : h('p', { class: 'muted' }, 'No tasks yet.')));
     expand.addEventListener('click', event => {
         event.stopPropagation();
         const isOpen = card.classList.toggle('expanded');
@@ -49,7 +47,7 @@ export function renderProjects(page, query) {
     let version = 0;
     let loading = false;
 
-    const list = h('ul', { class: 'card-list grid' });
+    const list = projectListView({ card: (project, index) => projectCard(project, { index }) });
     const more = h('button', { type: 'button', class: 'btn ghost block', hidden: true, onclick: () => load(pageNo + 1) }, 'Load more');
     const searchInput = h('input', { type: 'search', placeholder: 'Search for a project', value: search, maxlength: 100, 'aria-label': 'Search projects' });
     const filterLabel = h('span', {}, filter === 'all' ? 'Filter' : quickFilters[filter][0]);
@@ -118,7 +116,7 @@ export function renderProjects(page, query) {
         h('label', { class: 'search' }, icon('search'), searchInput),
         h('div', { class: 'toolbar' }, segmented(Object.entries(tabs), tab, value => { tab = value; setQuery({ tab }); load(1); }, 'Project status'),
             h('div', { class: 'menu-wrap' }, filterButton, menu)),
-        h('section', { class: 'results', 'aria-live': 'polite' }, list, more),
+        h('section', { class: 'results', 'aria-live': 'polite' }, list.element, more),
         h('a', { class: 'fab', href: '#/projects/new' }, icon('plus'), h('span', {}, 'New')));
 
     searchInput.addEventListener('input', debounce(() => { search = searchInput.value.trim(); setQuery({ q: search }); load(1); }, 350));
@@ -128,9 +126,9 @@ export function renderProjects(page, query) {
         if (!visible.length) {
             const [title, text] = filter !== 'all' && rows.length ? ['Nothing matches this filter', 'Try a different filter or tab.']
                 : search ? ['No matching projects', 'Try a different project or brand name.'] : empty[tab];
-            list.replaceChildren(h('li', { class: 'empty-li' }, emptyState(title, text)));
+            list.feedback(h('li', { class: 'empty-li' }, emptyState(title, text)));
         } else {
-            list.replaceChildren(...visible.map((project, index) => projectCard(project, { index })));
+            list.show(visible);
         }
         more.hidden = pageNo >= totalPages;
     }
@@ -138,7 +136,7 @@ export function renderProjects(page, query) {
     async function load(target, background = false) {
         const mine = ++version;
         loading = true;
-        if (!background && target === 1) list.replaceChildren(...skeleton(3));
+        if (!background && target === 1) list.feedback(...skeleton(3));
         more.disabled = true;
         try {
             const params = new URLSearchParams({ tab, page: target, limit: 15 });
@@ -152,7 +150,7 @@ export function renderProjects(page, query) {
         } catch (error) {
             if (mine !== version || error.stale) return;
             if (background) return;
-            list.replaceChildren(h('li', { class: 'empty-li' }, emptyState('Could not load projects', error.message, 'alert'),
+            list.feedback(h('li', { class: 'empty-li' }, emptyState('Could not load projects', error.message, 'alert'),
                 h('button', { type: 'button', class: 'btn ghost', onclick: () => load(target) }, 'Try again')));
         } finally {
             if (mine === version) { loading = false; more.disabled = false; }
@@ -167,5 +165,5 @@ export function renderProjects(page, query) {
     }, 25000);
     const flash = sessionStorage.getItem('dmap.flash');
     if (flash) { sessionStorage.removeItem('dmap.flash'); toast(flash, 'success'); }
-    return () => { clearInterval(timer); document.removeEventListener('click', closeMenu); version++; };
+    return () => { clearInterval(timer); list.destroy(); document.removeEventListener('click', closeMenu); version++; };
 }
