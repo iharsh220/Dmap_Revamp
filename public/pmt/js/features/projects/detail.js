@@ -8,6 +8,9 @@ import { statusPill, latestDeadline, inReview } from './shared.js';
 import { dataTable } from '../../core/responsive-list.js';
 import { attachmentList, attachmentPreview } from './file-preview.js';
 
+const reviewFirst = items => [...items].sort((a, b) => Number(inReview(b)) - Number(inReview(a)));
+const outputId = (kind, item) => 'output-detail-' + kind + '-' + item.id;
+
 const tabNames = { tasks: 'Tasks', change: 'Change', details: 'Details & Resources', output: 'Output' };
 
 /**
@@ -18,6 +21,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
     const team = context === 'team';
     const listPath = team ? '/team' : '/projects';
     let tab = tabNames[query.get('tab')] ? query.get('tab') : team ? 'details' : 'tasks';
+    let selectedOutput = null;
     let data = null;
     let version = 0;
     const body = h('section', { class: 'detail-body' });
@@ -50,7 +54,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         const shared = item => inReview(item) || item.submission_id;
         const tasks = data.tasks.filter(shared).map(t => ({ ...t, kind: 'task' }));
         const changes = data.changes.filter(shared).map(c => ({ ...c, kind: 'change', name: 'Change ' + (c.version || '') + ' · ' + (c.task_name || 'Task') }));
-        return [...tasks, ...changes].sort((a, b) => Number(inReview(b)) - Number(inReview(a)));
+        return reviewFirst([...tasks, ...changes]);
     }
 
     function drawHead() {
@@ -73,12 +77,31 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
     }
 
     function drawTabs() {
-        const pending = reviewItems().some(inReview);
-        tabsHost.replaceChildren(segmented(Object.entries(tabNames).map(([key, text]) => [key, text, key === 'output' && pending ? 'Needs review' : null]), tab, value => {
+        const pending = {
+            tasks: data.tasks.some(inReview),
+            change: data.changes.some(inReview),
+            output: reviewItems().some(inReview)
+        };
+        tabsHost.replaceChildren(segmented(Object.entries(tabNames).map(([key, text]) => [key, text, pending[key] ? 'Needs review' : null]), tab, value => {
             tab = value;
+            if (tab !== 'output') selectedOutput = null;
             setQuery({ tab: value === (team ? 'details' : 'tasks') ? null : value });
             draw();
         }, 'Project sections'));
+    }
+
+    function reviewStatus(item, kind) {
+        if (!inReview(item)) return statusPill(item.status || 'pending');
+        if (!data.own || team) return h('span', { class: 'pill warn' }, 'Needs review');
+        return h('button', {
+            type: 'button', class: 'pill danger review-output-button',
+            'aria-label': 'Review output for ' + (item.name || item.task_name || 'change request'),
+            onclick: () => {
+                selectedOutput = outputId(kind, item);
+                tabsHost.querySelector('[data-value="output"]').click();
+                body.querySelector('[aria-controls="' + CSS.escape(selectedOutput) + '"]')?.focus();
+            }
+        }, 'Review output');
     }
 
     function draw() {
@@ -103,17 +126,19 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         return table;
     }
 
-    function expandableRow(detailId, name, cells, content) {
-        const details = h('tr', { id: detailId, class: 'detail-table-drawer', hidden: true },
+    function expandableRow(detailId, name, cells, content, { pending = false, open = false } = {}) {
+        const details = h('tr', { id: detailId, class: 'detail-table-drawer', hidden: !open },
             h('td', { colspan: cells.length + 1 }, content));
         const toggle = h('button', {
-            type: 'button', class: 'detail-table-toggle', 'aria-expanded': 'false', 'aria-controls': detailId,
+            type: 'button', class: 'detail-table-toggle', 'aria-expanded': String(open), 'aria-controls': detailId,
             onclick: event => {
                 details.hidden = !details.hidden;
                 event.currentTarget.setAttribute('aria-expanded', String(!details.hidden));
             }
         }, name, icon('chevron', 'detail-table-chevron'));
-        return [row(toggle, ...cells), details];
+        const main = row(toggle, ...cells);
+        main.classList.toggle('project-needs-review', pending);
+        return [main, details];
     }
 
     function drawerFields(fields) {
@@ -124,30 +149,30 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
 
     function drawTasks() {
         if (!data.tasks.length) return emptyState(data.status === 'pending' ? 'Waiting for manager acceptance' : 'No tasks yet', 'Tasks appear here once the creative manager plans the work.', 'clock');
-        return detailTable('Tasks', ['Task', 'Status', 'Deadline'], data.tasks.flatMap((task, index) => {
+        return detailTable('Tasks', ['Task', 'Status', 'Deadline'], reviewFirst(data.tasks).flatMap((task, index) => {
             const due = dueLabel(task);
             const deadline = formatDate(task.deadline);
             return expandableRow('task-detail-' + index,
                 itemName('task', 'task-ico', task.name, task.category),
-                [statusPill(task.status), deadline ? h('div', { class: 'task-table-deadline' }, h('strong', {}, deadline),
+                [reviewStatus(task, 'task'), deadline ? h('div', { class: 'task-table-deadline' }, h('strong', {}, deadline),
                     task.status === 'completed' ? null : h('small', { class: 'tone-' + due.tone }, due.text)) : 'No deadline'],
-                drawerFields([['Review', label(task.review_stage || 'not started')], ['Description', task.description]]));
+                drawerFields([['Review', label(task.review_stage || 'not started')], ['Description', task.description]]), { pending: inReview(task) });
         }), 'task-table-surface');
     }
 
     function drawChanges() {
         if (!data.changes.length) return emptyState('No change requests yet', 'Change requests you raise from Output appear here.', 'checkCircle');
-        return detailTable('Change requests', ['Change', 'Status', 'Created on'], data.changes.flatMap((change, index) =>
+        return detailTable('Change requests', ['Change', 'Status', 'Created on'], reviewFirst(data.changes).flatMap((change, index) =>
             expandableRow('change-detail-' + index,
                 itemName('edit', 'change-ico', change.task_name || 'Task',
                     [change.version ? 'Change ' + change.version : 'Change request', change.category].filter(Boolean).join(' · ')),
-                [statusPill(change.status || 'pending'), formatDate(change.created_at) || null],
+                [reviewStatus(change, 'change'), formatDate(change.created_at) || null],
                 drawerFields([
                     ['Review', change.review_stage ? label(change.review_stage) : null],
                     ['Raised by', change.requester],
                     ['Description', change.description || 'No description'],
                     ['Files', change.reference_files?.length ? attachmentList(change.reference_files, id) : null]
-                ]))));
+                ]), { pending: inReview(change) })));
     }
 
     function fieldTable(title, fields) {
@@ -182,7 +207,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
     function drawOutput() {
         const items = reviewItems();
         if (!items.length) return emptyState('No output shared yet', 'When the manager shares finished work, you can approve it or request a change here.', 'inbox');
-        return detailTable('Shared output', ['Output', 'Review', 'Shared on'], items.flatMap((item, index) => {
+        const table = detailTable('Shared output', ['Output', 'Review', 'Shared on'], items.flatMap(item => {
             const pending = inReview(item);
             const change = item.kind === 'change';
             const actions = pending && data.own && !team ? h('div', { class: 'table-actions output-actions' },
@@ -196,27 +221,60 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
                 (item.files || []).length ? attachmentList(item.files, id) : null,
                 item.notes ? h('p', { class: 'prose' }, item.notes) : null
             ].filter(Boolean);
-            return expandableRow('output-detail-' + index,
+            const detailId = outputId(item.kind, item);
+            return expandableRow(detailId,
                 itemName(change ? 'edit' : 'task', change ? 'change-ico' : 'task-ico', change ? item.task_name || 'Task' : item.name,
                     [change ? 'Change output' : 'Task output', item.category, item.version].filter(Boolean).join(' · ')),
                 [state, formatDate(item.shared_at || item.updated_at) || null],
-                h('div', { class: 'output-content' }, content.length ? content : h('p', { class: 'muted' }, 'No files, links or notes shared.'), actions));
+                h('div', { class: 'output-content' }, content.length ? content : h('p', { class: 'muted' }, 'No files, links or notes shared.'), actions),
+                { pending, open: selectedOutput === detailId });
         }));
+        const pendingCount = items.filter(inReview).length;
+        if (!pendingCount || !data.own || team) return table;
+        return h('div', { class: 'details-grid' },
+            h('div', { class: 'output-toolbar' },
+                h('button', { type: 'button', class: 'btn primary', onclick: () => approveAll(pendingCount) }, icon('check'), 'Approve all')),
+            table);
     }
 
-    async function review(item, decision, reason, close, button) {
+    async function submitReview({ path = '', body, loadingText, successText }, close, button) {
         button.disabled = true;
         button.classList.add('loading');
         try {
-            await api('workspace/projects/' + encodeURIComponent(id) + '/review', { method: 'POST', loadingText: decision === 'approve' ? 'Approving output…' : 'Sending change request…', body: { kind: item.kind, item_id: String(item.id), decision, reason: reason || undefined } });
+            const { data: result } = await api('workspace/projects/' + encodeURIComponent(id) + '/review' + path,
+                { method: 'POST', loadingText, body });
             close();
-            toast(decision === 'approve' ? 'Output approved.' : 'Change requested. The team has been notified.', 'success');
+            toast(result.project_completed ? 'All work approved. Project completed.' : successText(result), 'success');
             await load();
         } catch (error) {
             toast(error.message, 'error');
             button.disabled = false;
             button.classList.remove('loading');
+            if (error.status === 409) {
+                close();
+                await load();
+            }
         }
+    }
+
+    function review(item, decision, reason, close, button) {
+        return submitReview({
+            body: { kind: item.kind, item_id: String(item.id), decision, reason: reason || undefined },
+            loadingText: decision === 'approve' ? 'Approving output…' : 'Sending change request…',
+            successText: () => decision === 'approve' ? 'Output approved.' : 'Change requested.'
+        }, close, button);
+    }
+
+    function approveAll(count) {
+        const { footer } = modal({
+            title: 'Approve all pending output?',
+            body: h('p', {}, 'Approve all ' + count + ' items awaiting your review. The project will complete once all tasks and changes are approved.'),
+            actions: [{ label: 'Cancel' }, { label: 'Approve all', class: 'btn primary', onClick: close => submitReview({
+                path: '/approve-all',
+                loadingText: 'Approving all pending output…',
+                successText: result => result.approved_count + ' ' + (result.approved_count === 1 ? 'item' : 'items') + ' approved. The project still has work awaiting final approval.'
+            }, close, footer.lastChild) }]
+        });
     }
 
     function approve(item) {

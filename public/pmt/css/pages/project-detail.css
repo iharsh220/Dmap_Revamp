@@ -137,3 +137,7 @@
   .detail-table-drawer .files li span:not(.icon) { flex-basis: 55%; }
   .project-detail-table .data-table .pill { padding-inline: .35rem; }
 }
+
+.review-output-button { cursor: pointer; min-height: 36px; text-align: left; }
+.review-output-button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.output-toolbar { display: flex; justify-content: flex-end; }
