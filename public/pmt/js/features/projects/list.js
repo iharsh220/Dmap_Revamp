@@ -97,8 +97,8 @@ export function renderProjects(page, query) {
     async function loadSummary() {
         try {
             const [active, pending] = await Promise.all([
-                api('work-requests/my-requests?' + new URLSearchParams({ tab: 'inprogress', page: 1, limit: 50 })),
-                api('work-requests/my-requests?' + new URLSearchParams({ tab: 'pending', page: 1, limit: 1 }))
+                api('work-requests/my-requests?' + new URLSearchParams({ tab: 'inprogress', page: 1, limit: 50 }), { background: true }),
+                api('work-requests/my-requests?' + new URLSearchParams({ tab: 'pending', page: 1, limit: 1 }), { background: true })
             ]);
             const tasks = active.data.flatMap(p => p.tasks || []);
             const values = {
@@ -141,7 +141,7 @@ export function renderProjects(page, query) {
         try {
             const params = new URLSearchParams({ tab, page: target, limit: 15 });
             if (search) params.set('search', search);
-            const result = await api('work-requests/my-requests?' + params);
+            const result = await api('work-requests/my-requests?' + params, { background });
             if (mine !== version) return;
             rows = target === 1 ? result.data : rows.concat(result.data);
             pageNo = target;

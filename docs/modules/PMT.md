@@ -20,11 +20,11 @@ Sign-in, sign-out, credential rejection and workspace-access denial emit structu
 
 ## Registration and password recovery
 
-The sign-in card includes Create your account and Forgot password. Registration requests verification by email. After verification, the account is created with pending status. An administrator must assign the proper department and approve the account before sign-in. An approval UI is outside the current PMT slice.
+The sign-in card includes Create your account and Forgot password. Registration starts with work-email verification. The original registration tab shows Verification pending and unlocks the profile form on verification, including after refresh. Valid profile details create an active account with its divisions in one transaction. Manager and administrator roles require separate assignment.
 
 Configure `DMAP_LOGIN_URL` to the sign-in URL ending in `/login/`, including `BASE_ROUTE` when configured. Use HTTPS outside local development. Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` and optionally `EMAIL_FROM`. SMTP uses TLS. No schema migration is required.
 
-Verification links expire after one hour and password reset links after 30 minutes. Redis stores the hashed token key and consumes it once. Password reset replaces the bcrypt hash and invalidates outstanding sessions and other reset links tied to the former password. Existing sessions from before this update require sign-in again. Account events are written to structured logs without secrets. 
+Verification links expire after five minutes and password reset links after 30 minutes. Redis stores the hashed token key and consumes it once. The registration page shows a countdown and enables resend after expiry. Once verified, users have an hour to finish signup. SMTP connections are pooled for reuse. Password reset replaces the bcrypt hash and invalidates outstanding sessions and other reset links tied to the former password. Existing sessions from before this update require sign-in again. Account events are written to structured logs without secrets.
 
 ## Login audit
 
@@ -57,3 +57,9 @@ The application root redirects to `/login/`. With `BASE_ROUTE=/digilabs/dmap`, l
 ## Responsive lists
 
 Projects, My Team, Completed Projects and Activity use semantic tables at viewport widths of 700px and above. At narrower widths they use cards. Search, filtering and pagination share the same loaded records across layouts. Projects and My Team tables show a completion count and expandable task list for tasks shared with PMT, based on `shared_with_pmt_at`. The mobile project cards provide task progress segments. Activity rows retain edit and archive/restore actions.
+
+### Welcome email and account events
+
+After account activation commits, D-Map sends a welcome email with a sign-in link. An SMTP failure is recorded independently of registration. Existing DMap 3 databases must apply [004_account_events.sql](../../database/migrations/004_account_events.sql). Fresh full imports include the table.
+
+[Recent account events](../../database/checks/account_audit_recent.sql) includes registration verification emails, verification outcomes, completed signup, welcome email results, password reset requests and outcomes, and logout. Events record UTC time, available user ID, a workflow correlation ID, and IP. The audit excludes passwords, raw tokens, and email addresses. Mail success indicates SMTP accepted the message. Login attempts and project activity retain their existing audit tables.

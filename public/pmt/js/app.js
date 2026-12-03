@@ -157,7 +157,8 @@ function showAuth(reason = '', view = 'login', token = '') {
     $('#view').replaceChildren();
     const root = $('#auth');
     root.hidden = false;
-    document.title = 'Login · DMap';
+    const title = { register: 'Create your account', forgot: 'Forgot password', reset: 'Reset password', verify: 'Verify your email' };
+    document.title = (title[view] || 'Login') + ' · DMap';
     renderAuth(root, { reason, view, token, onSignedIn: goToWorkspace });
 }
 
@@ -242,14 +243,11 @@ async function initialize() {
         } catch (error) {
             if (!error.stale) endSession(error.message);
         }
-    } else if (atPage('login')) {
-        showAuth(notice);
+    } else if (atPage('login') || atPage('register') || atPage('forgot-password')) {
+        showAuth(notice, atPage('register') ? 'register' : atPage('forgot-password') ? 'forgot' : 'login');
     } else {
         goToLogin(notice, atPage('pmt') && location.hash.startsWith('#/') ? location.hash : '');
     }
 }
 
-initialize().finally(() => {
-    $('#boot').classList.add('done');
-    setTimeout(() => $('#boot')?.remove(), 700);
-});
+initialize();

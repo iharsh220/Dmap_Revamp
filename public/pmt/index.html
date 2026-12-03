@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="./css/tokens.css">
   <link rel="stylesheet" href="./css/base.css">
   <link rel="stylesheet" href="./css/components.css">
+  <link rel="stylesheet" href="./css/loader.css">
   <link rel="stylesheet" href="./css/layout.css">
   <link rel="stylesheet" href="./css/pages/auth.css">
   <link rel="stylesheet" href="./css/pages/projects.css">
@@ -24,7 +25,14 @@
   <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div class="grain" aria-hidden="true"></div>
 
-  <div id="boot" class="boot" aria-hidden="true"><span class="logo-mark">D</span></div>
+  <div id="request-progress" class="request-progress" role="status" aria-label="Loading" hidden></div>
+  <dialog id="request-loader" class="request-loader" aria-labelledby="request-loader-label" aria-describedby="request-loader-description">
+    <div class="request-loader-card" tabindex="-1" autofocus>
+      <span class="request-loader-mark" aria-hidden="true"><span class="logo-mark">D</span></span>
+      <strong id="request-loader-label">Loading D-Map</strong>
+      <p id="request-loader-description">Please wait…</p>
+    </div>
+  </dialog>
 
   <!-- Signed-out area: rendered by features/auth -->
   <section id="auth" class="auth" hidden></section>

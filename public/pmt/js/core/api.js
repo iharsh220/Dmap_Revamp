@@ -1,4 +1,5 @@
 // Session storage and authenticated API client.
+import { beginLoading } from './loader.js';
 const sessionKey = 'dmap.pmt.session';
 const apiBase = new URL('../api/', location.href);
 let session = null;
@@ -23,7 +24,16 @@ export function endSession(reason = '') {
     for (const handler of signOutHandlers) handler(reason);
 }
 
-export async function api(endpoint, { responseType, ...options } = {}) {
+export async function api(endpoint, { background, ...options } = {}) {
+    const finish = beginLoading({ background });
+    try {
+        return await request(endpoint, options);
+    } finally {
+        finish();
+    }
+}
+
+async function request(endpoint, { responseType, ...options }) {
     const version = sessionVersion;
     const headers = new Headers(options.headers);
     if (session) headers.set('Authorization', 'Bearer ' + session.accessToken);
@@ -51,8 +61,9 @@ export async function api(endpoint, { responseType, ...options } = {}) {
         throw Object.assign(new Error('Your session ended.'), { stale: true });
     }
     if (!response.ok || payload?.success !== true) {
-        throw new Error(response.status >= 500 ? 'DMap could not complete the request. Try again later.'
-            : payload?.error || payload?.message || 'The server did not return the expected response.');
+        const showServiceError = response.status === 503 && payload?.code === 'EMAIL_UNAVAILABLE';
+        throw Object.assign(new Error(response.status >= 500 && !showServiceError ? 'DMap could not complete the request. Try again later.'
+            : payload?.error || payload?.message || 'The server did not return the expected response.'), { status: response.status });
     }
     return payload;
 }

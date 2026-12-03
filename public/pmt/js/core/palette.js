@@ -70,7 +70,7 @@ function show(commands, onOpenProject) {
         if (q.length < 2) return render();
         render([], true);
         try {
-            const result = await api('work-requests/my-requests?' + new URLSearchParams({ tab: 'all', search: q, limit: 8, page: 1 }));
+            const result = await api('work-requests/my-requests?' + new URLSearchParams({ tab: 'all', search: q, limit: 8, page: 1 }), { background: true });
             if (mine === version) render(result.data);
         } catch { if (mine === version) render(); }
     }, 220);

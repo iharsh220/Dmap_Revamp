@@ -67,7 +67,7 @@ async function start() {
     const ui = express.Router();
     ui.get('/', loginPage);
     const client = express.static(path.join(__dirname, '../public/pmt'));
-    ui.use(rolePages.map(page => '/' + page), client);
+    ui.use([...rolePages, 'register', 'forgot-password'].map(page => '/' + page), client);
     app.use(uiPrefix || '/', ui);
 
     const api = express.Router();

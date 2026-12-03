@@ -4,6 +4,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { rateLimit } = require('express-rate-limit');
 const { mountAccountRecovery, digest } = require('./account-recovery');
 const recordLogin = require('./login-audit');
+const { accountAudit } = require('./account-audit');
 const resolveWorkspace = require('./workspace');
 
 const sessionSeconds = 8 * 60 * 60;
@@ -14,8 +15,10 @@ function logAuth(action, actorId = null) {
     console.info(JSON.stringify({ event: action, actor_id: actorId, occurred_at: new Date().toISOString() }));
 }
 
-function authRoutes({ User, Department, JobRole, LoginAudit, redis, delivery }) {
+function authRoutes(options) {
+    const { User, Department, JobRole, LoginAudit, redis } = options;
     const router = express.Router();
+    const record = accountAudit(options.AccountEvent);
     const accountFields = ['id', 'name', 'department_id', 'job_role_id', 'email_verified_status',
         'account_status', 'lock_until', 'password_expires_at'];
 
@@ -85,7 +88,10 @@ function authRoutes({ User, Department, JobRole, LoginAudit, redis, delivery }) 
             await loginStep('login.audit_write', () =>
                 recordLogin(LoginAudit, req, 'invalid_credentials', matches.length === 1 ? user.id : null));
             logAuth('sign_in_rejected');
-            return res.status(401).json({ success: false, error: 'Email or password is incorrect.' });
+            const error = matches.length === 0 ? 'This email is not registered with D-Map.'
+                : matches.length === 1 ? 'Incorrect password. Please try again.'
+                    : 'Could not sign in with this email. Contact your D-Map administrator.';
+            return res.status(401).json({ success: false, error });
         }
         const accessError = accountAccessError(user);
         if (accessError) {
@@ -115,11 +121,12 @@ function authRoutes({ User, Department, JobRole, LoginAudit, redis, delivery }) 
 
     router.post('/logout', authenticate, async (req, res) => {
         await redis.del(req.sessionKey);
+        await record(req, 'logout', 'success', { userId: req.user.id });
         logAuth('signed_out', req.user.id);
         res.json({ success: true });
     });
 
-    mountAccountRecovery(router, { User, redis, delivery, logAuth });
+    mountAccountRecovery(router, { ...options, logAuth, record });
     return { router, authenticate };
 }
 

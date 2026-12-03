@@ -58,3 +58,13 @@ MariaDB DDL can leave tables behind after a data insert fails. If phpMyAdmin rep
 ## Production cutover
 
 Take a fresh dump of production, rebuild with step 1, import into a new empty database, and run the checks. Plan a short write freeze while switching. Uploaded binary files are not in the dump: copy the storage folder so that `attachments.storage_path` resolves.
+
+## Remove an unused registration test account
+
+Install [delete_unused_user.sql](../database/admin/delete_unused_user.sql) in the DMap 3 staging database using a user with routine permissions. Invoke the procedure from a standalone SQL tab.
+
+```sql
+CALL dmap_delete_unused_user(123, 'your-test-email@alembic.co.in');
+```
+
+Supply the exact test user's ID and email. The procedure removes division memberships and the user in one transaction. If a protected link such as an attachment or project blocks the user deletion, both changes roll back. Login and account audit events survive with their user reference cleared as defined by their existing foreign keys.

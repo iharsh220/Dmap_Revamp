@@ -109,3 +109,45 @@ Added a shared responsive list renderer to Projects, My Team, Completed Projects
 Replaced compact task progress segments with shared task names and statuses in the Projects and My Team tables. The Sequelize list includes the manager share timestamp and the table also computes its deadline and approval callout using shared tasks. Mobile cards keep their progress segments.
 
 The table presentation was adjusted after review. Restored the completion count and expandable tasks with no segmented progress bar in the table.
+
+## Registration email setup and error display
+
+The local SMTP fields were configured, and the login URL was missing. Added the local DMAP_LOGIN_URL and confirmed that the transport initializes. Registration and password recovery now expose the explicit email-unavailable response in the UI while unexpected server errors stay masked. Syntax and client response handling passed. No email was sent.
+
+## Registration and forgot-password URLs
+
+Mounted dedicated /register/ and /forgot-password/ pages under BASE_ROUTE and linked them from login. Verified direct navigation, refresh, and browser Back in Chrome against the running local app.
+
+## Email-first registration
+
+Reworked signup to verify a work email first and activate the account after the remaining details and division memberships are saved. The original tab resumes from Redis after refresh. Verification attempts to close its tab with a fallback message. Chrome fixture testing covered refresh, second-tab verification and activation. No live SMTP email was sent.
+
+Registration now uses one department-filtered division dropdown. The backend checks the selected division against the department and writes one membership. The registration browser fixture passed.
+
+Registration verification links now expire in five minutes and the pending page shows a countdown and resend action. Pooled SMTP connections reduce repeated connection setup. Password reset retains its separate 30-minute TTL.
+
+The verification tab now shows a five-second close countdown after verification succeeds. Chrome popup testing confirmed the 5 and 1 second messages and automatic close. The countdown offers a manual close button when the browser blocks it.
+
+Account verification and recovery emails now use separate branded HTML templates with escaped dynamic links, plain-text fallbacks and the D-Map Alerts sender display name. Tested both templates through a mocked SMTP transport.
+
+Added Copy link beside email fallback links. It opens a browser page that copies the original action link or selects it for manual device copy. Chrome verified the copied URL and confirmed that opening the copy page does not consume the verification token.
+
+Verification and password reset emails now share an HTML layout with the Alembic logo centered at the top and the branded banner below the footer. Both JPEGs are embedded inline. Verified template rendering and image placement with Nodemailer's stream transport.
+
+Removed the optional Copy link action and its browser screen from registration and reset emails. Confirmed both templates still render action links and inline branding.
+
+Added a branded welcome email and Sequelize-backed account event service. Registration completion and password reset audit writes share their data transactions. SMTP outcomes have separate records. Added the incremental account-events migration and operator query, and regenerated the full import. Browser fixture verified registration and welcome logging. No live email, migration or account mutation was performed.
+
+Added an optional operator SQL procedure for deleting an unused test account with its division memberships in a single transaction. It verifies the target ID and email and rolls back on protected links. No routine was installed and no user was deleted from a live database.
+
+Login now shows separate messages for unregistered email and incorrect password. Mock HTTP tests verified both responses and the existing failed-login audit writes.
+
+Forgot Password now distinguishes unregistered emails, ineligible accounts, delivery failure and successful SMTP submission. Mock HTTP tests confirmed no email is attempted for an unregistered address and both outcomes are audited.
+
+Registration now gives an explicit @alembic.co.in-only message in the form and API. Mock tests verified external and look-alike domains are rejected and audited before SMTP setup.
+
+Verified signup now restores the same tab's non-password draft after reload, including dependent department choices. Draft data is cleared on restart or completion. The Chrome fixture verified a refresh after filling the form and confirmed the password field remained empty.
+
+## Shared API loader
+
+Connected the branded loading screen to the shared frontend API client. Every request shows the top indicator while pending. Longer foreground requests also open the centered loading dialog. Project refreshes, verification polling and quick search use the non-blocking indicator. Chrome tests at 1440px and 375px verified overlapping requests, failed API responses, background requests and abort cleanup.

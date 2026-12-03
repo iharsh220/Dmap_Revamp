@@ -1,12 +1,10 @@
-const { isIP } = require('node:net');
+const { requestIp } = require('./account-audit');
 
 function recordLogin(LoginAudit, req, outcome, userId = null) {
-    const address = req.ip || req.socket.remoteAddress || '';
-    const ip = address.startsWith('::ffff:') && isIP(address.slice(7)) === 4 ? address.slice(7) : address;
     return LoginAudit.create({
         user_id: userId,
         outcome,
-        ip_address: isIP(ip) ? ip : null,
+        ip_address: requestIp(req),
         occurred_at: new Date()
     });
 }

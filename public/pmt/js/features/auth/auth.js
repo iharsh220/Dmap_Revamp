@@ -35,6 +35,9 @@ function say(el, text, tone = '') {
 
 export function renderAuth(root, { reason = '', view = 'login', token = '', onSignedIn }) {
     const panel = h('div', { class: 'auth-panel' });
+    const registrationKey = 'dmap.registration';
+    const registrationEmailKey = 'dmap.registration.email';
+    const registrationDraftKey = 'dmap.registration.draft';
     const art = h('aside', { class: 'auth-art', 'aria-hidden': 'true' },
         h('div', { class: 'orb orb-a' }), h('div', { class: 'orb orb-b' }), h('div', { class: 'orb orb-c' }),
         h('div', { class: 'float-stack' },
@@ -52,13 +55,20 @@ export function renderAuth(root, { reason = '', view = 'login', token = '', onSi
         next.querySelector('input:not([type=hidden]), button[type=submit]')?.focus({ preventScroll: true });
     }
 
+    function authUrl(target) {
+        const pages = { login: 'login', register: 'register', forgot: 'forgot-password' };
+        const url = new URL('../' + pages[target] + '/', location.href);
+        if (location.hash.startsWith('#/')) url.hash = location.hash;
+        return url.href;
+    }
+
     function header(title, text) {
-        return [h('a', { class: 'auth-logo', href: '#', onclick: e => { e.preventDefault(); show('login'); } }, h('span', { class: 'logo-mark lg' }, 'D'), h('span', {}, 'Map')),
+        return [h('a', { class: 'auth-logo', href: authUrl('login') }, h('span', { class: 'logo-mark lg' }, 'D'), h('span', {}, 'Map')),
             h('h1', {}, title), text && h('p', { class: 'auth-sub' }, text)];
     }
 
     function link(text, target) {
-        return h('button', { type: 'button', class: 'link-btn', onclick: () => show(target) }, text);
+        return h('a', { class: 'link-btn', href: authUrl(target) }, text);
     }
 
     function login() {
@@ -138,15 +148,186 @@ export function renderAuth(root, { reason = '', view = 'login', token = '', onSi
     }
 
     function register() {
-        const pw = passwordInput('password', 'new-password', 'At least 12 characters', { minlength: 12 });
-        return simpleForm({
-            title: 'Create your account', text: 'Verify your work email to submit your account for approval.', endpoint: 'register', submitText: 'Create account',
-            fields: [
-                { node: field('Full name', h('input', { name: 'name', autocomplete: 'name', maxlength: 100, required: true, placeholder: 'Your full name' })) },
-                { node: field('Work email', h('input', { name: 'email', type: 'email', autocomplete: 'email', maxlength: 100, required: true, placeholder: 'name@alembic.co.in' })) },
-                { node: h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Password', h('em', { class: 'req' }, ' *')), pw.control, h('small', { class: 'hint' }, 'Use at least 12 characters.')) }
-            ]
+        const saved = sessionStorage.getItem(registrationKey);
+        if (saved) return waitForVerification(saved);
+        const result = notice();
+        const email = h('input', { name: 'email', type: 'email', autocomplete: 'email', required: true, maxlength: 100, placeholder: 'name@alembic.co.in' });
+        const submit = h('button', { type: 'submit', class: 'btn primary block lg' }, 'Send verification link');
+        const form = h('form', {}, ...header('Create your account', 'Use your @alembic.co.in work email to continue.'),
+            field('Work email', email), result, submit, link('Back to sign in', 'login'));
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            const address = email.value.trim().toLowerCase();
+            if (!address.endsWith('@alembic.co.in')) {
+                say(result, 'Only @alembic.co.in email addresses can register.', 'error');
+                email.setAttribute('aria-invalid', 'true');
+                email.focus();
+                return;
+            }
+            submit.disabled = true;
+            say(result);
+            try {
+                const response = await api('auth/register', { method: 'POST', body: { email: email.value.trim() } });
+                sessionStorage.setItem(registrationKey, response.registrationToken);
+                sessionStorage.setItem(registrationEmailKey, email.value.trim());
+                show('register');
+            } catch (error) {
+                say(result, error.message, 'error');
+                submit.disabled = false;
+            }
         });
+        email.addEventListener('input', () => {
+            if (email.hasAttribute('aria-invalid')) {
+                email.removeAttribute('aria-invalid');
+                say(result);
+            }
+        });
+        return form;
+    }
+
+    function restartRegistration() {
+        sessionStorage.removeItem(registrationDraftKey);
+        sessionStorage.removeItem(registrationKey);
+        show('register');
+    }
+
+    function waitForVerification(registrationToken) {
+        const result = notice();
+        const countdown = h('p', { class: 'auth-sub' });
+        let expiresAt;
+        let expired = false;
+        const resend = h('button', { class: 'btn ghost', type: 'button', disabled: true }, 'Resend verification link');
+        const container = h('section', {}, ...header('Verification pending', 'Open the link in your work email. Keep this page open to finish registration.'),
+            countdown, result, resend, h('button', { class: 'link-btn', type: 'button', onclick: restartRegistration }, 'Use another email'));
+        function renderTime() {
+            if (!container.isConnected || !expiresAt) return;
+            const seconds = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+            countdown.textContent = 'Link expires in ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+            if (seconds) setTimeout(renderTime, 1000);
+        }
+        resend.addEventListener('click', async () => {
+            const email = sessionStorage.getItem(registrationEmailKey);
+            if (!email) return restartRegistration();
+            resend.disabled = true;
+            try {
+                const response = await api('auth/register', { method: 'POST', body: { email } });
+                sessionStorage.setItem(registrationKey, response.registrationToken);
+                show('register');
+            } catch (error) {
+                say(result, error.message, 'error');
+                resend.disabled = false;
+            }
+        });
+        const schedule = () => setTimeout(check, 2500);
+        async function check() {
+            if (!container.isConnected || expired) return;
+            try {
+                const status = await api('auth/registration-status', { background: true, method: 'POST', body: { registrationToken } });
+                if (!container.isConnected) return;
+                if (!status.verified) {
+                    if (!expiresAt && status.expiresAt) {
+                        expiresAt = status.expiresAt;
+                        renderTime();
+                    }
+                    return schedule();
+                }
+                expiresAt = undefined;
+                countdown.textContent = '';
+                say(result, 'Email verified. Loading your registration details…', 'success');
+                const { data } = await api('auth/registration-options', { method: 'POST', body: { registrationToken } });
+                if (container.isConnected) container.replaceWith(registrationDetails(registrationToken, data));
+            } catch (error) {
+                if (!container.isConnected) return;
+                if (error.status === 410) {
+                    expired = true;
+                    expiresAt = undefined;
+                    countdown.textContent = '';
+                    resend.disabled = false;
+                } else {
+                    container.append(h('button', { class: 'btn ghost', type: 'button', onclick: event => {
+                        event.currentTarget.remove();
+                        check();
+                    } }, 'Check again'));
+                }
+                say(result, error.message, 'error');
+            }
+        }
+        setTimeout(check, 0);
+        return container;
+    }
+
+    function registrationDetails(registrationToken, data) {
+        const form = h('form', { class: 'auth-card' });
+        const name = h('input', { autocomplete: 'name', required: true, maxlength: 100 });
+        const phone = h('input', { type: 'tel', autocomplete: 'tel', required: true, maxlength: 15 });
+        const department = h('select', { required: true, 'aria-label': 'Department' });
+        const designation = h('select', { required: true, 'aria-label': 'Designation' });
+        const locationField = h('select', { required: true, 'aria-label': 'Location' });
+        const division = h('select', { required: true, 'aria-label': 'Division' });
+        const { input: password, control } = passwordInput('password', 'new-password', 'At least 12 characters', { minlength: 12 });
+        const result = notice();
+        const submit = h('button', { type: 'submit', class: 'btn primary block lg' }, 'Complete registration');
+        function choices(select, placeholder, rows) {
+            select.replaceChildren(h('option', { value: '' }, placeholder),
+                ...rows.map(row => h('option', { value: row.id }, row.name || row.department_name)));
+        }
+        function updateDepartment() {
+            const id = Number(department.value);
+            const allowed = new Set(data.combinations.filter(row => row.department_id === id).map(row => row.designation_id));
+            choices(designation, 'Select designation', data.designations.filter(row => allowed.has(row.id)));
+            choices(division, 'Select division', data.divisions.filter(row => row.department_id === id));
+            division.disabled = !id;
+        }
+        choices(department, 'Select department', data.departments.filter(row =>
+            data.combinations.some(option => option.department_id === row.id) && data.divisions.some(division => division.department_id === row.id)));
+        choices(locationField, 'Select location', data.locations);
+        const draftFields = { name, phone, department, designation, location: locationField, division };
+        let saved;
+        try { saved = JSON.parse(sessionStorage.getItem(registrationDraftKey)); } catch { /* Use the empty form. */ }
+        const draft = saved?.registrationToken === registrationToken ? saved.fields : null;
+        const restore = (key, control) => {
+            if (typeof draft?.[key] !== 'string') return;
+            if (control.tagName !== 'SELECT' || [...control.options].some(option => option.value === draft[key])) {
+                control.value = draft[key];
+            }
+        };
+        restore('department', department);
+        updateDepartment();
+        for (const [key, control] of Object.entries(draftFields)) {
+            if (key !== 'department') restore(key, control);
+        }
+
+        function saveDraft() {
+            const fields = Object.fromEntries(Object.entries(draftFields).map(([key, control]) => [key, control.value]));
+            sessionStorage.setItem(registrationDraftKey, JSON.stringify({ registrationToken, fields }));
+        }
+        department.addEventListener('change', () => { updateDepartment(); saveDraft(); });
+        for (const [key, control] of Object.entries(draftFields)) {
+            if (key !== 'department') control.addEventListener(control.tagName === 'SELECT' ? 'change' : 'input', saveDraft);
+        }
+        form.append(...header('Complete your registration', 'Email verified. Add your work details to activate your account.'),
+            field('Full name', name), field('Phone', phone), field('Department', department), field('Designation', designation),
+            field('Location', locationField), field('Division', division), h('div', { class: 'field' }, h('span', {}, 'Password'), control), result, submit);
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            submit.disabled = true;
+            try {
+                const response = await api('auth/complete-registration', { method: 'POST', body: {
+                    registrationToken, name: name.value.trim(), phone: phone.value.trim(), password: password.value,
+                    department_id: Number(department.value), designation_id: Number(designation.value), location_id: Number(locationField.value),
+                    division_id: Number(division.value)
+                } });
+                sessionStorage.removeItem(registrationKey);
+                sessionStorage.removeItem(registrationEmailKey);
+                sessionStorage.removeItem(registrationDraftKey);
+                form.replaceChildren(...header('Registration complete', response.message),
+                    h('p', { class: 'auth-foot' }, link('Sign in', 'login')));
+            } catch (error) {
+                say(result, error.message, 'error');
+                submit.disabled = false;
+            }
+        });
+        return form;
     }
 
     function forgot() {
@@ -168,10 +349,33 @@ export function renderAuth(root, { reason = '', view = 'login', token = '', onSi
     }
 
     function verify() {
-        return simpleForm({
-            title: 'Verify your work email', text: 'Confirm your email to submit your account for approval.', endpoint: 'verify-registration',
-            submitText: 'Verify email', extra: () => ({ token }), fields: []
+        const result = notice();
+        const container = h('section', {}, ...header('Verifying your email', 'Please wait. We are verifying your email.'), result);
+        api('auth/verify-registration', { method: 'POST', body: { token } }).then(() => {
+            const timer = h('p', { class: 'auth-sub', role: 'status' });
+            const closeButton = h('button', { class: 'btn ghost', type: 'button', hidden: true, onclick: () => window.close() }, 'Close tab');
+            container.replaceChildren(...header('Email verified', 'Return to your original registration tab to complete your account.'), timer, closeButton);
+            let seconds = 5;
+            const tick = () => {
+                if (!container.isConnected) return;
+                if (seconds > 0) {
+                    timer.textContent = 'This tab will close in ' + seconds + (seconds === 1 ? ' second.' : ' seconds.');
+                    seconds--;
+                    setTimeout(tick, 1000);
+                } else {
+                    window.close();
+                    setTimeout(() => {
+                        timer.textContent = 'You can close this tab and return to registration.';
+                        closeButton.hidden = false;
+                    }, 200);
+                }
+            };
+            tick();
+        }).catch(error => {
+            say(result, error.message, 'error');
+            container.append(link('Back to registration', 'register'));
         });
+        return container;
     }
 
     show(views[view] ? view : 'login');

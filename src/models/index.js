@@ -12,10 +12,14 @@ function defineModels(db) {
     // ---------------------------------------------------------------- organisation
     const Department = define('Department', 'departments', { department_name: field(T.STRING(100), 'name'), is_active: T.TINYINT });
     const Division = define('Division', 'divisions', { department_id: T.INTEGER.UNSIGNED, name: T.STRING(100), is_active: T.TINYINT });
-    const JobRole = define('JobRole', 'job_roles', { name: T.STRING(100), workflow_role: T.STRING(20) });
+    const JobRole = define('JobRole', 'job_roles', { name: T.STRING(100), workflow_role: T.STRING(20), department_id: T.INTEGER.UNSIGNED, is_active: T.TINYINT });
+    const Designation = define('Designation', 'designations', { name: T.STRING(100), is_active: T.TINYINT });
+    const Location = define('Location', 'locations', { name: T.STRING(100), is_active: T.TINYINT });
+    const DesignationDepartment = define('DesignationDepartment', 'designation_departments', { designation_id: T.INTEGER.UNSIGNED, department_id: T.INTEGER.UNSIGNED });
+    const DesignationJobRole = define('DesignationJobRole', 'designation_job_roles', { designation_id: T.INTEGER.UNSIGNED, department_id: T.INTEGER.UNSIGNED, job_role_id: T.INTEGER.UNSIGNED });
     const User = define('User', 'users', {
         name: T.STRING(100), email: T.STRING(100), phone: T.STRING(15), password: field(T.STRING(255), 'password_hash'),
-        department_id: T.INTEGER.UNSIGNED, job_role_id: T.INTEGER.UNSIGNED,
+        department_id: T.INTEGER.UNSIGNED, job_role_id: T.INTEGER.UNSIGNED, designation_id: T.INTEGER.UNSIGNED, location_id: T.INTEGER.UNSIGNED,
         email_verified_status: field(T.TINYINT, 'email_verified'), account_status: T.STRING(20),
         lock_until: field(T.DATE, 'locked_until'), password_expires_at: T.DATE, password_changed_at: T.DATE,
         created_at: T.DATE, updated_at: T.DATE
@@ -25,6 +29,11 @@ function defineModels(db) {
     });
     User.hasMany(UserDivision, { as: 'memberships', foreignKey: 'user_id' });
     User.belongsTo(JobRole, { as: 'jobRole', foreignKey: 'job_role_id' });
+    const AccountEvent = define('AccountEvent', 'account_events', {
+        id: { type: T.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
+        user_id: T.INTEGER.UNSIGNED, flow_id: T.CHAR(36), action: T.STRING(50), outcome: T.STRING(12),
+        ip_address: T.STRING(45), occurred_at: T.DATE(3)
+    });
     const LoginAudit = define('LoginAudit', 'login_events', {
         id: { type: T.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
         user_id: T.INTEGER.UNSIGNED, outcome: T.STRING(24), ip_address: T.STRING(45), occurred_at: T.DATE(3)
@@ -111,7 +120,7 @@ function defineModels(db) {
         description: T.TEXT, remarks: T.TEXT, active: T.TINYINT
     });
 
-    return { Department, Division, JobRole, User, UserDivision, LoginAudit,
+    return { Department, Division, JobRole, Designation, Location, DesignationDepartment, DesignationJobRole, User, UserDivision, LoginAudit, AccountEvent,
         RequestType, ProjectType, TaskCategory, RequestDivision, ProjectReference, BriefOption,
         WorkRequest, RequestManager, Task, TaskAssignment, ChangeRequest, Submission, Review, Attachment, ActivityLog,
         Activity };
