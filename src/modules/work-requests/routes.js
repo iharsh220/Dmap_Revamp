@@ -6,6 +6,7 @@ const { planningOptions, validateDeliveryDate } = require('./planning');
 const workRequestService = require('./service');
 const { listRequests } = require('./repository');
 const requireRequesterEligibility = require('../../middleware/requester-eligibility');
+const { uploadLimit } = require('../../middleware/rate-limits');
 
 function validateCreate(req, _res, next) {
     const body = req.body ?? {};
@@ -60,7 +61,7 @@ function requestRoutes({ db, models, uploadDir }) {
         res.json({ success: true, ...result });
     });
 
-    router.post('/work-requests', requireRequesterEligibility(models.Department), upload.array('documents', 5), validateCreate, async (req, res) => {
+    router.post('/work-requests', uploadLimit, requireRequesterEligibility(models.Department), upload.array('documents', 5), validateCreate, async (req, res) => {
         const workRequest = await service.create(req.user, req.requestInput, req.files);
         res.status(201).json({ success: true, data: { workRequest } });
     });

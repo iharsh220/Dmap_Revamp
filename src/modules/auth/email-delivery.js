@@ -48,6 +48,7 @@ function emailDelivery(env = process.env) {
         connectionTimeout: 7000, socketTimeout: 12000
     });
     return {
+        close: () => mailer.close(),
         async send(to, subject, instruction, mode, token, profile = {}) {
             const link = new URL(page);
             if (mode !== 'welcome') link.hash = new URLSearchParams({ mode, token }).toString();

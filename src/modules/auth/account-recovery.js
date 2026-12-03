@@ -1,3 +1,4 @@
+const { requestIp } = require('./account-audit');
 const registrationRoutes = require('./registration');
 const bcrypt = require('bcryptjs');
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
@@ -6,7 +7,7 @@ const { rateLimit } = require('express-rate-limit');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const tokenKey = (kind, token) => 'dmap:auth:' + kind + ':' + digest(token);
 const newToken = () => randomBytes(32).toString('hex');
-const emailMessage = 'Password reset link sent. Check your inbox and spam folder.';
+const emailMessage = 'Password reset email queued. Check your inbox and spam folder shortly.';
 const invalidLink = 'This link is invalid or expired. Request a new email.';
 const normalizeEmail = email => typeof email === 'string' ? email.trim().toLowerCase() : '';
 const validEmail = email => email.length <= 100 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -26,16 +27,16 @@ function mountAccountRecovery(router, options) {
     const reject = (res, error, status = 400) => res.status(status).json({ success: false, error });
     const findAccounts = (email, attributes) => User.findAll({ attributes, where: { email }, limit: 2, raw: true });
 
-    async function sendLink(kind, email, payload, title, instruction, ttl = 1800) {
+    async function enqueueEmail(req, action, audit, email) {
+        await delivery.enqueue({ ...email, audit: { ...audit, action, ip: requestIp(req) } });
+    }
+
+    async function sendLink(req, action, audit, kind, to, payload, subject, instruction, ttl = 1800) {
         const token = newToken();
-        const key = tokenKey(kind, token);
-        await redis.set(key, JSON.stringify(payload), { EX: ttl });
-        try {
-            await delivery.send(email, title, instruction, kind, token);
-        } catch (error) {
-            await redis.del(key);
-            throw error;
-        }
+        await enqueueEmail(req, action, audit, {
+            to, subject, instruction, mode: kind, token,
+            link: { key: tokenKey(kind, token), payload, ttl }
+        });
     }
 
     async function consume(kind, token) {
@@ -49,7 +50,7 @@ function mountAccountRecovery(router, options) {
             ['active', 'locked'].includes(user.account_status) && user.password;
     }
 
-    registrationRoutes(router, { ...options, digest, newToken, sendLink, consume,
+    registrationRoutes(router, { ...options, digest, newToken, sendLink, enqueueEmail, consume,
         emailLimit, tokenLimit, unavailable, reject, validEmail, normalizeEmail, validPassword });
 
     router.post('/forgot-password', emailLimit, async (req, res) => {
@@ -76,14 +77,13 @@ function mountAccountRecovery(router, options) {
             return reject(res, 'Password reset is unavailable for this account. Contact your D-Map administrator.', 403);
         }
         try {
-            await sendLink('reset', email, { id: user.id, version: digest(user.password), flowId },
+            await sendLink(req, 'password_reset_email', audit, 'reset', email, { id: user.id, version: digest(user.password), flowId },
                 'Reset your DMap password', 'Open this link within 30 minutes to choose a new password.');
         } catch {
             await record(req, 'password_reset_email', 'failed', audit);
-            return unavailable(res, 'Could not send the password reset email. Please try again later.');
+            return unavailable(res, 'Could not queue the password reset email. Please try again later.');
         }
-        await record(req, 'password_reset_email', 'success', audit);
-        res.json({ success: true, message: emailMessage });
+        res.status(202).json({ success: true, message: emailMessage });
     });
 
     router.post('/reset-password', tokenLimit, async (req, res) => {

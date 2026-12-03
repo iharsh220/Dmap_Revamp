@@ -6,9 +6,9 @@ function readEnvironment(env = process.env) {
     const required = Object.entries({ DB_HOST, DB_NAME, DB_USER }).filter(([, value]) => !value).map(([key]) => key);
     if (!REDIS_URL && !REDIS_HOST) required.push('REDIS_URL or REDIS_HOST');
     if (required.length) throw new Error('Missing configuration: ' + required.join(', '));
-    const integer = (name, fallback) => {
+    const integer = (name, fallback, max = 65535) => {
         const value = Number(env[name] || fallback);
-        if (!Number.isInteger(value) || value < 1 || value > 65535) throw new Error('Invalid ' + name);
+        if (!Number.isInteger(value) || value < 1 || value > max) throw new Error('Invalid ' + name);
         return value;
     };
     const configuredBase = (env.BASE_ROUTE ?? '/digilabs/dmap').trim().replace(/\/+$/, '');
@@ -29,7 +29,8 @@ function readEnvironment(env = process.env) {
         database: { host: DB_HOST, port: integer('DB_PORT', 3306), name: DB_NAME, user: DB_USER, password: DB_PASSWORD },
         redis: REDIS_URL ? { url: REDIS_URL } : { password: REDIS_PASSWORD, socket: { host: REDIS_HOST, port: integer('REDIS_PORT', 6379) } },
         uploadDir: env.UPLOAD_DIR || 'storage/request-files',
-        legacyUploadDir: env.LEGACY_UPLOAD_DIR
+        legacyUploadDir: env.LEGACY_UPLOAD_DIR,
+        sessionIdleMinutes: integer('SESSION_IDLE_MINUTES', 30, 1440)
     };
 }
 

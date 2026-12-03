@@ -24,7 +24,9 @@ The sign-in card includes Create your account and Forgot password. Registration 
 
 Configure `DMAP_LOGIN_URL` to the sign-in URL ending in `/login/`, including `BASE_ROUTE` when configured. Use HTTPS outside local development. Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` and optionally `EMAIL_FROM`. SMTP uses TLS. No schema migration is required.
 
-Verification links expire after five minutes and password reset links after 30 minutes. Redis stores the hashed token key and consumes it once. The registration page shows a countdown and enables resend after expiry. Once verified, users have an hour to finish signup. SMTP connections are pooled for reuse. Password reset replaces the bcrypt hash and invalidates outstanding sessions and other reset links tied to the former password. Existing sessions from before this update require sign-in again. Account events are written to structured logs without secrets.
+The app queues verification, password reset and welcome emails in Redis using BullMQ. The worker starts with the app and uses the existing SMTP pool. Transient failures get up to three attempts with exponential backoff. Configure Redis persistence and `maxmemory-policy=noeviction` in production so queued jobs survive restarts and memory pressure does not evict them. Finished jobs are removed.
+
+Verification links expire after five minutes and password reset links after 30 minutes, starting with the first send attempt. Link jobs expire after 15 minutes in the queue. Redis stores the hashed verification and reset keys and consumes them once. The registration page shows a countdown and enables resend after expiry. Once verified, users have an hour to finish signup. SMTP connections are pooled for reuse. Password reset replaces the bcrypt hash and invalidates outstanding sessions and other reset links tied to the former password. Existing sessions from before this update require sign-in again. Account events are written to structured logs without secrets.
 
 ## Login audit
 
@@ -60,6 +62,6 @@ Projects, My Team, Completed Projects and Activity use semantic tables at viewpo
 
 ### Welcome email and account events
 
-After account activation commits, D-Map sends a welcome email with a sign-in link. An SMTP failure is recorded independently of registration. Existing DMap 3 databases must apply [004_account_events.sql](../../database/migrations/004_account_events.sql). Fresh full imports include the table.
+After account activation commits, D-Map queues a welcome email with a sign-in link. An SMTP failure is recorded independently of registration. Existing DMap 3 databases must apply [004_account_events.sql](../../database/migrations/004_account_events.sql). Fresh full imports include the table.
 
 [Recent account events](../../database/checks/account_audit_recent.sql) includes registration verification emails, verification outcomes, completed signup, welcome email results, password reset requests and outcomes, and logout. Events record UTC time, available user ID, a workflow correlation ID, and IP. The audit excludes passwords, raw tokens, and email addresses. Mail success indicates SMTP accepted the message. Login attempts and project activity retain their existing audit tables.

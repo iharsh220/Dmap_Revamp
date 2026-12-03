@@ -1,6 +1,7 @@
 // App entry: decides between the signed-out screens and the workspace shell, and wires routes to features.
 import { $, h, icon } from './core/dom.js';
-import { api, getSession, onSignOut, endSession, setSession } from './core/api.js';
+import { api, getSession, onSignOut, onServerActivity, endSession, setSession } from './core/api.js';
+import { createIdleMonitor } from './core/idle.js';
 import { initials } from './core/format.js';
 import { initTheme, setTheme, themePreference, themeOptions, onThemeChange } from './core/theme.js';
 import { initSpotlight } from './core/effects.js';
@@ -47,6 +48,7 @@ function goToWorkspace() {
         location.replace(pageUrl(workspace, workspace === 'pmt' && location.hash.startsWith('#/') ? location.hash : ''));
         return;
     }
+    idleMonitor.start(getSession()?.idleTimeoutMs);
     showWorkspace(workspace);
 }
 
@@ -152,6 +154,7 @@ function showWorkspace(workspace) {
 }
 
 function showAuth(reason = '', view = 'login', token = '') {
+    idleMonitor.stop();
     stopCurrent();
     $('#app').hidden = true;
     $('#view').replaceChildren();
@@ -181,7 +184,19 @@ route('/activity', ({ query }) => mount('activity', page => renderActivity(page,
 route('/profile', () => mount('profile', page => renderProfile(page, { signOut })));
 fallback(() => navigate('/projects', { replace: true }));
 
-onSignOut(reason => goToLogin(reason));
+const idleMonitor = createIdleMonitor({
+    onHeartbeat: () => api('auth/heartbeat', { method: 'POST', signal: AbortSignal.timeout(10000) }),
+    onIdle: async reason => {
+        if (!getSession()) return;
+        try { await api('auth/logout', { method: 'POST', signal: AbortSignal.timeout(3000) }); } catch {}
+        if (getSession()) endSession(reason);
+    }
+});
+onServerActivity(() => idleMonitor.markSynced());
+onSignOut(reason => {
+    idleMonitor.stop();
+    goToLogin(reason);
+});
 
 /* ---------- Shell wiring ---------- */
 buildNav();
@@ -237,8 +252,8 @@ async function initialize() {
         showAuth('', link.view, link.token);
     } else if (getSession()?.accessToken) {
         try {
-            const { user } = await api('auth/session', { signal: AbortSignal.timeout(10000) });
-            setSession({ ...getSession(), name: user.name, workspace: user.workspace });
+            const { user, idleTimeoutMs } = await api('auth/session', { signal: AbortSignal.timeout(10000) });
+            setSession({ ...getSession(), name: user.name, workspace: user.workspace, idleTimeoutMs });
             goToWorkspace();
         } catch (error) {
             if (!error.stale) endSession(error.message);

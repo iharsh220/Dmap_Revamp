@@ -1,10 +1,11 @@
+const { pendingEmailSeconds } = require('./email-queue');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
 const { Op, UniqueConstraintError } = require('sequelize');
 
 function registrationRoutes(router, options) {
     const { User, Department, Division, JobRole, Designation, DesignationDepartment, DesignationJobRole,
-        Location, UserDivision, redis, delivery, logAuth, record, digest, newToken, sendLink, consume,
+        Location, UserDivision, redis, delivery, logAuth, record, digest, newToken, sendLink, enqueueEmail, consume,
         emailLimit, tokenLimit, unavailable, reject, validEmail, normalizeEmail, validPassword } = options;
     const verificationSeconds = 300;
     const flowKey = token => 'dmap:registration:' + digest(token);
@@ -31,18 +32,16 @@ function registrationRoutes(router, options) {
         await record(req, 'registration_email', 'requested', { flowId });
         const token = newToken();
         const key = flowKey(token);
-        const expiresAt = Date.now() + verificationSeconds * 1000;
-        await redis.set(key, JSON.stringify({ email, flowId, verified: false, expiresAt }), { EX: verificationSeconds });
         try {
-            await sendLink('verify', email, { key }, 'Verify your DMap account',
+            await redis.set(key, JSON.stringify({ email, flowId, verified: false }), { EX: pendingEmailSeconds });
+            await sendLink(req, 'registration_email', { flowId }, 'verify', email, { key }, 'Verify your DMap account',
                 'Open this link within 5 minutes to verify your email, then return to registration to complete your profile.', verificationSeconds);
-        } catch (error) {
-            await redis.del(key);
+        } catch {
+            await redis.del(key).catch(() => {});
             await record(req, 'registration_email', 'failed', { flowId });
-            throw error;
+            return unavailable(res, 'Could not queue the verification email. Please try again later.');
         }
-        await record(req, 'registration_email', 'success', { flowId });
-        res.json({ success: true, registrationToken: token, expiresAt });
+        res.status(202).json({ success: true, registrationToken: token });
     });
 
     router.post('/verify-registration', tokenLimit, async (req, res) => {
@@ -140,15 +139,14 @@ function registrationRoutes(router, options) {
             try {
                 await record(req, 'welcome_email', delivery ? 'requested' : 'skipped', audit);
                 if (delivery) {
-                    let outcome = 'success';
                     try {
-                        await delivery.send(flow.email, 'Welcome to D-Map',
-                            'Hi ' + name.trim() + ', your D-Map account is active. Sign in with your work email.',
-                            'welcome', undefined, details);
+                        await enqueueEmail(req, 'welcome_email', audit, {
+                            to: flow.email, subject: 'Welcome to D-Map', mode: 'welcome', profile: details,
+                            instruction: 'Hi ' + name.trim() + ', your D-Map account is active. Sign in with your work email.'
+                        });
                     } catch {
-                        outcome = 'failed';
+                        await record(req, 'welcome_email', 'failed', audit);
                     }
-                    await record(req, 'welcome_email', outcome, audit);
                 }
             } catch {
                 logAuth('welcome_email_audit_failed', id);

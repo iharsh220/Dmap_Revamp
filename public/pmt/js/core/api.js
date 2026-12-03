@@ -5,6 +5,7 @@ const apiBase = new URL('../api/', location.href);
 let session = null;
 let sessionVersion = 0;
 const signOutHandlers = [];
+const activityHandlers = [];
 
 try { session = JSON.parse(sessionStorage.getItem(sessionKey)); } catch { sessionStorage.removeItem(sessionKey); }
 
@@ -18,6 +19,8 @@ export function setSession(value) {
 }
 
 export function onSignOut(handler) { signOutHandlers.push(handler); }
+
+export function onServerActivity(handler) { activityHandlers.push(handler); }
 
 export function endSession(reason = '') {
     setSession(null);
@@ -58,13 +61,17 @@ async function request(endpoint, { responseType, background, ...options }) {
     const payload = await response.json().catch(() => null);
     if (version !== sessionVersion) throw Object.assign(new Error('Your session changed.'), { stale: true });
     if (response.status === 401 && session) {
-        endSession('Your session ended. Sign in again.');
-        throw Object.assign(new Error('Your session ended.'), { stale: true });
+        const message = payload?.code === 'SESSION_IDLE_TIMEOUT' ? payload.error : 'Your session ended. Sign in again.';
+        endSession(message);
+        throw Object.assign(new Error(message), { stale: true });
     }
     if (!response.ok || payload?.success !== true) {
         const showServiceError = response.status === 503 && payload?.code === 'EMAIL_UNAVAILABLE';
         throw Object.assign(new Error(response.status >= 500 && !showServiceError ? 'DMap could not complete the request. Try again later.'
             : payload?.error || payload?.message || 'The server did not return the expected response.'), { status: response.status });
+    }
+    if (!background && session) {
+        for (const handler of activityHandlers) handler();
     }
     return payload;
 }

@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { randomBytes } = require('node:crypto');
-const { rateLimit } = require('express-rate-limit');
+const { loginIpLimit, loginAccountLimit, heartbeatLimit } = require('../../middleware/rate-limits');
 const { mountAccountRecovery, digest } = require('./account-recovery');
 const recordLogin = require('./login-audit');
 const { accountAudit } = require('./account-audit');
@@ -17,7 +17,8 @@ function logAuth(action, actorId = null) {
 function authRoutes(options) {
     const { User, Department, JobRole, LoginAudit, redis } = options;
     const router = express.Router();
-    const sessions = sessionStore(redis);
+    const idleMinutes = options.sessionIdleMinutes || 30;
+    const sessions = sessionStore(redis, { idleMinutes });
     const record = accountAudit(options.AccountEvent);
     const accountFields = ['id', 'name', 'department_id', 'job_role_id', 'email_verified_status',
         'account_status', 'lock_until', 'password_expires_at'];
@@ -47,7 +48,16 @@ function authRoutes(options) {
         if (!user?.password || session.version !== digest(user.password) || accountAccessError(user)) {
             return res.status(401).json({ success: false, error: 'Your session is no longer active.' });
         }
-        if (!await sessions.touch(key, session, req.get('user-agent'), req.get('x-dmap-background') === '1')) {
+        const touched = await sessions.touch(key, session, req.get('user-agent'), req.get('x-dmap-background') === '1');
+        if (!touched.ok) {
+            if (touched.reason === 'idle') {
+                logAuth('session_idle_timeout', session.id);
+                return res.status(401).json({
+                    success: false,
+                    code: 'SESSION_IDLE_TIMEOUT',
+                    error: 'You were signed out after ' + idleMinutes + ' minutes of inactivity. Sign in again.'
+                });
+            }
             return res.status(401).json({ success: false, error: 'Your session is no longer active.' });
         }
         delete user.password;
@@ -67,15 +77,7 @@ function authRoutes(options) {
         }
     }
 
-    const loginLimit = rateLimit({
-        windowMs: 15 * 60 * 1000,
-        limit: 20,
-        standardHeaders: 'draft-8',
-        legacyHeaders: false,
-        message: { success: false, error: 'Too many sign-in attempts. Try again later.' }
-    });
-
-    router.post('/login', loginLimit, async (req, res) => {
+    router.post('/login', loginIpLimit, loginAccountLimit, async (req, res) => {
         const { identifier, password } = req.body ?? {};
         if (typeof identifier !== 'string' || !identifier.trim() || identifier.length > 100 ||
             typeof password !== 'string' || !password || Buffer.byteLength(password) > 256) {
@@ -124,12 +126,16 @@ function authRoutes(options) {
             throw error;
         }
         logAuth('signed_in', user.id);
-        res.json({ success: true, accessToken, user: { name: user.name, workspace } });
+        res.json({ success: true, accessToken, idleTimeoutMs: sessions.idleTimeoutMs, user: { name: user.name, workspace } });
     });
 
     router.get('/session', authenticate, async (req, res) => {
         const workspace = await resolveWorkspace(req.user, { Department, JobRole });
-        res.json({ success: true, user: { name: req.user.name, workspace } });
+        res.json({ success: true, idleTimeoutMs: sessions.idleTimeoutMs, user: { name: req.user.name, workspace } });
+    });
+
+    router.post('/heartbeat', authenticate, heartbeatLimit, (_req, res) => {
+        res.json({ success: true, idleTimeoutMs: sessions.idleTimeoutMs });
     });
 
     router.get('/sessions', authenticate, async (req, res) => {

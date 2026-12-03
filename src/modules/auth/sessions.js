@@ -2,6 +2,7 @@ const { createHash } = require('node:crypto');
 
 const maxSessions = 5;
 const ttlSeconds = 8 * 60 * 60;
+const defaultIdleMinutes = 30;
 const prefix = 'dmap:session:';
 const keyFor = token => prefix + createHash('sha256').update(token).digest('hex');
 const indexFor = userId => 'dmap:user-sessions:' + userId;
@@ -54,7 +55,9 @@ function deviceLabel(agent = '') {
     return [browser, platform].filter(Boolean).join(' on ') || 'Unknown device';
 }
 
-function sessionStore(redis) {
+function sessionStore(redis, { idleMinutes = defaultIdleMinutes } = {}) {
+    const idleTimeoutMs = idleMinutes * 60 * 1000;
+
     async function register(key, account, mode) {
         return await redis.eval(registerSession, {
             keys: [key, indexFor(account.id)],
@@ -70,13 +73,19 @@ function sessionStore(redis) {
 
     async function touch(key, session, userAgent, background) {
         const now = Date.now();
-        if (session.device && (background || now - Date.parse(session.lastActiveAt) < 60000)) return true;
+        const lastActiveMs = Date.parse(session.lastActiveAt || session.signedInAt || '');
+        if (!Number.isFinite(lastActiveMs) || now - lastActiveMs >= idleTimeoutMs) {
+            await remove(session.id, key);
+            return { ok: false, reason: 'idle' };
+        }
+        if (session.device && (background || now - lastActiveMs < 60000)) return { ok: true };
         session.lastActiveAt = new Date(now).toISOString();
         if (!session.device) {
             session.device = deviceLabel(userAgent);
-            return register(key, session, 'legacy');
+            return { ok: await register(key, session, 'legacy') };
         }
-        return Boolean(await redis.set(key, JSON.stringify(session), { XX: true, KEEPTTL: true }));
+        const saved = Boolean(await redis.set(key, JSON.stringify(session), { XX: true, KEEPTTL: true }));
+        return { ok: saved };
     }
 
     async function list(userId, currentKey, version) {
@@ -102,7 +111,7 @@ function sessionStore(redis) {
         return removed > 0;
     }
 
-    return { create, list, remove, touch };
+    return { create, list, remove, touch, idleTimeoutMs };
 }
 
 module.exports = { sessionStore, keyFor, prefix, maxSessions };

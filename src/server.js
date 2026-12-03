@@ -5,17 +5,19 @@ const { createClient } = require('redis');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const authRoutes = require('./modules/auth/routes');
+const { emailQueue } = require('./modules/auth/email-queue');
 const emailDelivery = require('./modules/auth/email-delivery');
 const requestRoutes = require('./modules/work-requests/routes');
 const workspaceRoutes = require('./modules/workspace');
 
 const readEnvironment = require('./config/environment');
 const apiErrors = require('./middleware/errors');
+const { apiGlobalLimit, writeLimit } = require('./middleware/rate-limits');
 const defineModels = require('./models');
 
 async function start() {
     const config = readEnvironment();
-    const delivery = emailDelivery();
+    const mailer = emailDelivery();
     const { database, uiPrefix, apiPrefix, port } = config;
     const uploadDir = path.resolve(config.uploadDir);
     const db = new Sequelize(database.name, database.user, database.password, {
@@ -54,11 +56,25 @@ async function start() {
     }
 
     const app = express();
+    app.disable('x-powered-by');
     if (config.trustedProxies.length) app.set('trust proxy', config.trustedProxies);
     app.use(helmet({
         contentSecurityPolicy: {
-            directives: { imgSrc: ["'self'", 'data:', 'blob:'], frameSrc: ["'self'", 'blob:'] }
-        }
+            directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'"],
+                styleSrc: ["'self'", "'unsafe-inline'"],
+                imgSrc: ["'self'", 'data:', 'blob:'],
+                frameSrc: ["'self'", 'blob:'],
+                connectSrc: ["'self'"],
+                objectSrc: ["'none'"],
+                baseUri: ["'self'"],
+                formAction: ["'self'"],
+                frameAncestors: ["'none'"]
+            }
+        },
+        referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+        crossOriginOpenerPolicy: { policy: 'same-origin' }
     }));
     app.use(express.json({ limit: '16kb' }));
     const rolePages = ['login', 'pmt', 'manager', 'user'];
@@ -71,19 +87,40 @@ async function start() {
     app.use(uiPrefix || '/', ui);
 
     const api = express.Router();
-    api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+    api.use((_req, res, next) => {
+        res.set('Cache-Control', 'no-store');
+        res.set('Pragma', 'no-cache');
+        next();
+    });
+    api.use(apiGlobalLimit);
     for (const page of rolePages) {
         api.get('/' + page, (_req, res) => res.redirect(uiPrefix + '/' + page + '/'));
     }
-    const auth = authRoutes({ ...models, redis, delivery });
+    const delivery = mailer && emailQueue(redis, mailer, models.AccountEvent);
+    const auth = authRoutes({ ...models, redis, delivery, sessionIdleMinutes: config.sessionIdleMinutes });
     api.use('/auth', auth.router);
-    api.use('/workspace', auth.authenticate, workspaceRoutes(models, db, { uploadDir, legacyUploadDir: config.legacyUploadDir }));
-    api.use(auth.authenticate, requestRoutes({ db, models, uploadDir }));
+    api.use('/workspace', auth.authenticate, writeLimit, workspaceRoutes(models, db, { uploadDir, legacyUploadDir: config.legacyUploadDir }));
+    api.use(auth.authenticate, writeLimit, requestRoutes({ db, models, uploadDir }));
     app.use(apiPrefix, api);
     app.use((_req, res) => res.status(404).json({ success: false, error: 'Route not found.' }));
     app.use(apiErrors);
 
-    app.listen(port, () => console.log('DMap listening on port ' + port));
+    const server = app.listen(port, () => console.log('DMap listening on port ' + port));
+    async function shutdown() {
+        await new Promise(resolve => server.close(resolve));
+        try {
+            await delivery?.close();
+        } finally {
+            if (redis.isOpen) redis.destroy();
+            await db.close();
+        }
+    }
+    const stop = () => shutdown().catch(error => {
+        console.error('DMap shutdown error', error.code || error.name);
+        process.exitCode = 1;
+    });
+    process.once('SIGTERM', stop);
+    process.once('SIGINT', stop);
 }
 
 start().catch(error => {

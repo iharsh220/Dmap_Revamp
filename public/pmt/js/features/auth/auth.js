@@ -102,7 +102,7 @@ export function renderAuth(root, { reason = '', view = 'login', token = '', onSi
             try {
                 const result = await api('auth/login', { method: 'POST', body: { identifier: email.value.trim(), password: password.value, loginType: 'email' } });
                 if (!result.accessToken) throw new Error('DMap did not return a session.');
-                setSession({ accessToken: result.accessToken, name: result.user?.name, workspace: result.user?.workspace });
+                setSession({ accessToken: result.accessToken, idleTimeoutMs: result.idleTimeoutMs, name: result.user?.name, workspace: result.user?.workspace });
                 form.classList.add('success');
                 setTimeout(onSignedIn, 260);
             } catch (err) {
@@ -193,7 +193,7 @@ export function renderAuth(root, { reason = '', view = 'login', token = '', onSi
 
     function waitForVerification(registrationToken) {
         const result = notice();
-        const countdown = h('p', { class: 'auth-sub' });
+        const countdown = h('p', { class: 'auth-sub' }, 'Verification email queued.');
         let expiresAt;
         let expired = false;
         const resend = h('button', { class: 'btn ghost', type: 'button', disabled: true }, 'Resend verification link');
