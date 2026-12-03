@@ -74,4 +74,4 @@ async function findManagers({ RequestDivision, User, UserDivision, JobRole }, re
     });
 }
 
-module.exports = { listRequests, findManagers };
+module.exports = { listRequests, findManagers, awaitingReview };

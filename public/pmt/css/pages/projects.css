@@ -96,3 +96,12 @@
 .data-table tbody tr.project-needs-review,
 .data-table tbody tr.project-needs-review:hover { background: var(--danger-bg); }
 .data-table tr.project-needs-review > td:first-child { box-shadow: inset 3px 0 var(--danger); }
+
+.delegated-reviews { display: grid; gap: 12px; padding: clamp(14px, 3vw, 22px); border-radius: var(--r-xl); border-color: var(--accent-line); }
+.delegated-reviews h2 { display: flex; gap: 8px; align-items: center; font-size: 1.12rem; }
+.delegated-reviews h2 .icon { color: var(--accent); }
+.delegated-list { display: grid; list-style: none; padding: 0; margin: 0; }
+.delegated-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.delegated-list small { display: block; }
+.delegated-list .btn { flex: none; }
+@media (max-width: 480px) { .delegated-list li { flex-direction: column; align-items: flex-start; } }

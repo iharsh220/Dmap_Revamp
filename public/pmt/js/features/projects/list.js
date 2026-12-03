@@ -6,6 +6,7 @@ import { debounce, daysUntil } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
 import { segmentBar, projectCallout, dateChip, latestDeadline, quickFilters, needsPmtReview } from './shared.js';
+import { delegatedReviews } from './delegated-reviews.js';
 import { projectListView, taskList } from './project-list-view.js';
 
 const tabs = { inprogress: 'In Progress', pending: 'Pending' };
@@ -46,6 +47,8 @@ export function renderProjects(page, query) {
     let totalPages = 1;
     let version = 0;
     let loading = false;
+    const delegationController = new AbortController();
+    const assigned = delegatedReviews(delegationController.signal);
 
     const list = projectListView({ card: (project, index) => projectCard(project, { index }) });
     const more = h('button', { type: 'button', class: 'btn ghost block', hidden: true, onclick: () => load(pageNo + 1) }, 'Load more');
@@ -67,6 +70,7 @@ export function renderProjects(page, query) {
     document.addEventListener('click', closeMenu);
     const refresh = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Refresh', title: 'Refresh', onclick: () => {
         refresh.classList.add('spin');
+        assigned.load();
         loadSummary(); load(1).finally(() => setTimeout(() => refresh.classList.remove('spin'), 400));
     } }, icon('refresh'));
 
@@ -112,7 +116,7 @@ export function renderProjects(page, query) {
     }
 
     page.append(
-        hero, kpis,
+        hero, assigned.section, kpis,
         h('label', { class: 'search' }, icon('search'), searchInput),
         h('div', { class: 'toolbar' }, segmented(Object.entries(tabs), tab, value => { tab = value; setQuery({ tab }); load(1); }, 'Project status'),
             h('div', { class: 'menu-wrap' }, filterButton, menu)),
@@ -159,11 +163,15 @@ export function renderProjects(page, query) {
 
     load(1);
     loadSummary();
+    assigned.load(1, true);
     // Keep the landing fresh while visible (reference refreshes in the background).
     const timer = setInterval(() => {
-        if (!document.hidden && !loading && pageNo === 1) load(1, true);
+        if (!document.hidden) {
+            assigned.load(1, true);
+            if (!loading && pageNo === 1) load(1, true);
+        }
     }, 25000);
     const flash = sessionStorage.getItem('dmap.flash');
     if (flash) { sessionStorage.removeItem('dmap.flash'); toast(flash, 'success'); }
-    return () => { clearInterval(timer); list.destroy(); document.removeEventListener('click', closeMenu); version++; };
+    return () => { delegationController.abort(); clearInterval(timer); list.destroy(); document.removeEventListener('click', closeMenu); version++; };
 }

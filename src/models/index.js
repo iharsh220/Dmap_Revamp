@@ -29,6 +29,10 @@ function defineModels(db) {
     });
     User.hasMany(UserDivision, { as: 'memberships', foreignKey: 'user_id' });
     User.belongsTo(JobRole, { as: 'jobRole', foreignKey: 'job_role_id' });
+    const ReviewDelegation = define('ReviewDelegation', 'review_delegations', {
+        requester_id: T.INTEGER.UNSIGNED, delegate_id: T.INTEGER.UNSIGNED,
+        starts_on: T.DATEONLY, ends_on: T.DATEONLY, note: T.STRING(1000), created_at: T.DATE(3), revoked_at: T.DATE(3)
+    });
     const AccountEvent = define('AccountEvent', 'account_events', {
         id: { type: T.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
         user_id: T.INTEGER.UNSIGNED, flow_id: T.CHAR(36), action: T.STRING(50), outcome: T.STRING(12),
@@ -120,7 +124,7 @@ function defineModels(db) {
         description: T.TEXT, remarks: T.TEXT, active: T.TINYINT
     });
 
-    return { Department, Division, JobRole, Designation, Location, DesignationDepartment, DesignationJobRole, User, UserDivision, LoginAudit, AccountEvent,
+    return { Department, Division, JobRole, Designation, Location, DesignationDepartment, DesignationJobRole, User, UserDivision, LoginAudit, AccountEvent, ReviewDelegation,
         RequestType, ProjectType, TaskCategory, RequestDivision, ProjectReference, BriefOption,
         WorkRequest, RequestManager, Task, TaskAssignment, ChangeRequest, Submission, Review, Attachment, ActivityLog,
         Activity };

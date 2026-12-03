@@ -57,22 +57,26 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         return reviewFirst([...tasks, ...changes]);
     }
 
+    function canReview() {
+        return !team && (data.can_review ?? data.own);
+    }
+
     function drawHead() {
         document.title = data.project_name + ' · DMap';
-        const canReview = data.own && !team;
         head.querySelector('.detail-title').replaceChildren(h('span', { class: 'title-icon' }, icon('project', 'project-ico')),
             h('div', { class: 'title-stack' }, h('h1', {}, data.project_name),
                 h('small', {}, ['Requested by ' + (data.requester.name || 'a teammate'), data.requester.divisions.join(', '), data.brand].filter(Boolean).join(' · '))),
             statusPill(data.status),
             team && data.own ? h('a', { class: 'btn ghost sm-btn', href: '#/projects/' + data.id }, 'Open as owner', icon('arrow'))
-                : !canReview ? h('span', { class: 'pill muted view-only' }, icon('eye'), 'View only') : '');
+                : !canReview() ? h('span', { class: 'pill muted view-only' }, icon('eye'), 'View only')
+                : !data.own ? h('span', { class: 'pill info' }, 'Stand-in reviewer') : '');
         const done = data.tasks.filter(t => t.status === 'completed').length;
         const total = data.tasks.length;
         const pending = reviewItems().filter(inReview).length;
         summary.replaceChildren(
             h('div', { class: 'stat' }, h('small', {}, 'Progress'), h('strong', {}, done + ' of ' + total + ' tasks')),
             h('div', { class: 'stat' }, h('small', {}, 'Deadline'), h('strong', {}, formatDate(latestDeadline(data.tasks)) || (data.status === 'pending' ? 'Acceptance pending' : 'Not set'))),
-            h('div', { class: 'stat' + (pending ? ' alert' : '') }, h('small', {}, team ? 'Awaiting client review' : 'Awaiting your review'), h('strong', {}, String(pending))),
+            h('div', { class: 'stat' + (pending ? ' alert' : '') }, h('small', {}, !canReview() ? 'Awaiting client review' : 'Awaiting your review'), h('strong', {}, String(pending))),
             h('div', { class: 'stat' }, h('small', {}, 'Request type'), h('strong', {}, data.request_type || '—')));
     }
 
@@ -92,7 +96,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
 
     function reviewStatus(item, kind) {
         if (!inReview(item)) return statusPill(item.status || 'pending');
-        if (!data.own || team) return h('span', { class: 'pill warn' }, 'Needs review');
+        if (!canReview()) return h('span', { class: 'pill warn' }, 'Needs review');
         return h('button', {
             type: 'button', class: 'pill danger review-output-button',
             'aria-label': 'Review output for ' + (item.name || item.task_name || 'change request'),
@@ -210,7 +214,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         const table = detailTable('Shared output', ['Output', 'Review', 'Shared on'], items.flatMap(item => {
             const pending = inReview(item);
             const change = item.kind === 'change';
-            const actions = pending && data.own && !team ? h('div', { class: 'table-actions output-actions' },
+            const actions = pending && canReview() ? h('div', { class: 'table-actions output-actions' },
                 h('button', { type: 'button', class: 'btn soft-warn', onclick: () => requestChange(item) }, 'Request Change'),
                 h('button', { type: 'button', class: 'btn primary', onclick: () => approve(item) }, icon('check'), 'Approve')) : null;
             const state = item.review_stage === 'final_approved' ? h('span', { class: 'pill ok' }, icon('checkCircle'), 'Approved')
@@ -230,7 +234,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
                 { pending, open: selectedOutput === detailId });
         }));
         const pendingCount = items.filter(inReview).length;
-        if (!pendingCount || !data.own || team) return table;
+        if (!pendingCount || !canReview()) return table;
         return h('div', { class: 'details-grid' },
             h('div', { class: 'output-toolbar' },
                 h('button', { type: 'button', class: 'btn primary', onclick: () => approveAll(pendingCount) }, icon('check'), 'Approve all')),

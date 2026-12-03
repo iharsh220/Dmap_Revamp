@@ -1,15 +1,14 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { createHash, randomBytes } = require('node:crypto');
+const { randomBytes } = require('node:crypto');
 const { rateLimit } = require('express-rate-limit');
 const { mountAccountRecovery, digest } = require('./account-recovery');
 const recordLogin = require('./login-audit');
 const { accountAudit } = require('./account-audit');
 const resolveWorkspace = require('./workspace');
 
-const sessionSeconds = 8 * 60 * 60;
+const { sessionStore, keyFor, prefix, maxSessions } = require('./sessions');
 const dummyHash = bcrypt.hashSync('unused', 10);
-const keyFor = token => 'dmap:session:' + createHash('sha256').update(token).digest('hex');
 
 function logAuth(action, actorId = null) {
     console.info(JSON.stringify({ event: action, actor_id: actorId, occurred_at: new Date().toISOString() }));
@@ -18,6 +17,7 @@ function logAuth(action, actorId = null) {
 function authRoutes(options) {
     const { User, Department, JobRole, LoginAudit, redis } = options;
     const router = express.Router();
+    const sessions = sessionStore(redis);
     const record = accountAudit(options.AccountEvent);
     const accountFields = ['id', 'name', 'department_id', 'job_role_id', 'email_verified_status',
         'account_status', 'lock_until', 'password_expires_at'];
@@ -47,9 +47,13 @@ function authRoutes(options) {
         if (!user?.password || session.version !== digest(user.password) || accountAccessError(user)) {
             return res.status(401).json({ success: false, error: 'Your session is no longer active.' });
         }
+        if (!await sessions.touch(key, session, req.get('user-agent'), req.get('x-dmap-background') === '1')) {
+            return res.status(401).json({ success: false, error: 'Your session is no longer active.' });
+        }
         delete user.password;
         req.user = user;
         req.sessionKey = key;
+        req.sessionVersion = session.version;
         next();
     }
 
@@ -102,12 +106,21 @@ function authRoutes(options) {
         const workspace = await loginStep('login.workspace_lookup', () => resolveWorkspace(user, { Department, JobRole }));
         const accessToken = randomBytes(32).toString('hex');
         const sessionKey = keyFor(accessToken);
-        await loginStep('login.session_write', () => redis.set(sessionKey,
-            JSON.stringify({ id: user.id, version: digest(user.password) }), { EX: sessionSeconds }));
+        const created = await loginStep('login.session_write', () =>
+            sessions.create(sessionKey, { id: user.id, version: digest(user.password) }, req.get('user-agent')));
+        if (!created) {
+            await loginStep('login.audit_write', () => recordLogin(LoginAudit, req, 'account_denied', user.id));
+            logAuth('session_limit_reached', user.id);
+            return res.status(409).json({
+                success: false,
+                code: 'SESSION_LIMIT_REACHED',
+                error: 'You already have ' + maxSessions + ' active sessions. On a signed-in device, go to Profile → Sign-in and security and remove a session, then try again.'
+            });
+        }
         try {
             await loginStep('login.audit_write', () => recordLogin(LoginAudit, req, 'success', user.id));
         } catch (error) {
-            await redis.del(sessionKey).catch(() => console.error('Could not remove unused sign-in session.'));
+            await sessions.remove(user.id, sessionKey).catch(() => console.error('Could not remove unused sign-in session.'));
             throw error;
         }
         logAuth('signed_in', user.id);
@@ -119,8 +132,22 @@ function authRoutes(options) {
         res.json({ success: true, user: { name: req.user.name, workspace } });
     });
 
+    router.get('/sessions', authenticate, async (req, res) => {
+        const data = await sessions.list(req.user.id, req.sessionKey, req.sessionVersion);
+        res.json({ success: true, data });
+    });
+
+    router.delete('/sessions/:id', authenticate, async (req, res) => {
+        if (!/^[a-f0-9]{64}$/.test(req.params.id)) return res.status(404).json({ success: false, error: 'Session not found.' });
+        const key = prefix + req.params.id;
+        if (key === req.sessionKey) return res.status(409).json({ success: false, error: 'Use Sign out to end this session.' });
+        if (!await sessions.remove(req.user.id, key, true)) return res.status(404).json({ success: false, error: 'Session not found or already ended.' });
+        await record(req, 'session_removed', 'success', { userId: req.user.id });
+        res.json({ success: true });
+    });
+
     router.post('/logout', authenticate, async (req, res) => {
-        await redis.del(req.sessionKey);
+        await sessions.remove(req.user.id, req.sessionKey);
         await record(req, 'logout', 'success', { userId: req.user.id });
         logAuth('signed_out', req.user.id);
         res.json({ success: true });

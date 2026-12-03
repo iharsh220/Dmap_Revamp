@@ -17,23 +17,25 @@ function nextVersion(versions) {
     return 'V' + (Math.max(1, ...numbers) + 1);
 }
 
-function reviewRoutes(models, access, db) {
+function reviewRoutes(models, access, db, delegation) {
     const router = express.Router();
     const { WorkRequest, Task, ChangeRequest, Submission, Review, ActivityLog } = models;
     const { visibleProject } = access;
 
     async function withProjectReview(req, res, action) {
         const id = readId(req.params, 'id', true);
-        const { own } = await visibleProject(req, id, []);
-        if (!own) return res.status(403).json({ success: false, error: 'Only the requester can review this output.' });
+        await visibleProject(req, id, []);
 
         const result = await db.transaction(async transaction => {
             const lock = transaction.LOCK.UPDATE;
             // Single-item reviews and bulk reviews serialize on the same project row.
             const project = await WorkRequest.findOne({
-                where: { id, user_id: req.user.id, is_deleted: 0 }, raw: true, transaction, lock
+                where: { id, is_deleted: 0 }, raw: true, transaction, lock
             });
             if (!project) throw httpError(404, 'Project not found.');
+            const own = project.user_id === req.user.id;
+            const standIn = own ? null : await delegation?.activeFor(req.user, project.user_id, transaction);
+            if (!own && !standIn) throw httpError(403, 'Only the requester or their active stand-in can review this output.');
             if (['cancelled', 'rejected'].includes(project.status)) throw httpError(409, 'This project is closed.');
             const tasks = await Task.findAll({
                 where: { project_id: id, archived: 0, status: LIVE }, order: [['id', 'ASC']], raw: true, transaction, lock
@@ -46,7 +48,11 @@ function reviewRoutes(models, access, db) {
                 ...tasks.map(task => ({ ...task, kind: 'task', task_id: task.id })),
                 ...changes.map(change => ({ ...change, kind: 'change' }))
             ];
-            const log = activityLogger(ActivityLog, id, req.user, transaction);
+            const logActivity = activityLogger(ActivityLog, id, req.user, transaction);
+            const log = standIn ? (action, entry = {}) => logActivity(action, {
+                ...entry, relatedUserId: project.user_id,
+                details: { ...entry.details, delegation_id: standIn.id, on_behalf_of_user_id: project.user_id }
+            }) : logActivity;
             const now = new Date();
 
             async function markCompleted(item, details) {

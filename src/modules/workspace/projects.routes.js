@@ -6,7 +6,7 @@ const { requestFilters } = require('../../middleware/request-filters');
 const { listRequests } = require('../work-requests/repository');
 const { parseJson } = require('./helpers');
 
-function projectRoutes(models, access) {
+function projectRoutes(models, access, delegation) {
     const router = express.Router();
     const { User, Division, Task, TaskCategory, ChangeRequest, Submission, Attachment,
         RequestType, ProjectType, RequestManager } = models;
@@ -21,6 +21,7 @@ function projectRoutes(models, access) {
         const id = readId(req.params, 'id', true);
         const { project, own } = await visibleProject(req, id, ['project_name', 'priority', 'brand', 'description', 'remarks',
             'about_project', 'requested_at', 'requested_delivery_date', 'request_type_id', 'project_id']);
+        const standIn = !own && await delegation?.activeFor(req.user, project.user_id);
         const [requester, requestType, projectType, briefFiles, managerLinks, requesterDivisions, taskRows] = await Promise.all([
             User.findByPk(project.user_id, { attributes: ['name', 'email'], raw: true }),
             RequestType.findByPk(project.request_type_id, { attributes: ['request_type'], raw: true }),
@@ -86,7 +87,7 @@ function projectRoutes(models, access) {
         res.json({ success: true, data: {
             id: project.id, project_name: project.project_name, status: project.status, priority: project.priority,
             brand: project.brand, description: project.description, remarks: project.remarks, requested_at: project.requested_at,
-            requested_delivery_date: project.requested_delivery_date, brief: parseJson(project.about_project), own,
+            requested_delivery_date: project.requested_delivery_date, brief: parseJson(project.about_project), own, can_review: own || Boolean(standIn),
             requester: { name: requester?.name?.trim() || null, email: requester?.email?.trim() || null, divisions: requesterDivisions.map(row => row.name) },
             request_type: requestType?.request_type || null, project_type: projectType?.project_type || null,
             managers: managers.map(row => row.name?.trim()).filter(Boolean),

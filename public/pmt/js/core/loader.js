@@ -6,6 +6,7 @@ const labels = {
     'POST auth/login': 'Signing in…',
     'POST auth/logout': 'Signing out…',
     'GET auth/session': 'Checking your session…',
+    'GET auth/sessions': 'Loading signed-in devices…',
     'POST auth/register': 'Sending verification email…',
     'POST auth/forgot-password': 'Sending password reset email…',
     'POST auth/reset-password': 'Updating your password…',
@@ -19,6 +20,11 @@ const labels = {
     'GET workspace/projects/:id/files/:id/preview': 'Opening file preview…',
     'POST workspace/projects/:id/review': 'Saving your review…',
     'GET workspace/profile': 'Loading your profile…',
+    'GET workspace/profile/stand-in': 'Loading your stand-in…',
+    'GET workspace/profile/stand-in/options': 'Loading eligible colleagues…',
+    'PUT workspace/profile/stand-in': 'Saving your stand-in…',
+    'DELETE workspace/profile/stand-in': 'Ending delegation…',
+    'GET workspace/delegated-reviews': 'Loading assigned reviews…',
     'GET workspace/activities': 'Loading activities…',
     'POST workspace/activities': 'Creating activity…',
     'PATCH workspace/activities/:id': 'Updating activity…',
@@ -38,6 +44,7 @@ export function loadingMessage(endpoint, method = 'GET') {
     const url = new URL(endpoint, 'https://dmap.invalid/');
     const route = url.pathname.replace(/^\//, '').replace(/\/\d+(?=\/|$)/g, '/:id');
     const action = method.toUpperCase();
+    if (action === 'DELETE' && route.startsWith('auth/sessions/')) return 'Removing device session…';
     if (action === 'GET' && route === 'work-requests/my-requests') {
         const tab = url.searchParams.get('tab');
         if (Object.hasOwn(projectListLabels, tab)) return projectListLabels[tab];

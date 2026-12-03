@@ -27,15 +27,16 @@ export function endSession(reason = '') {
 export async function api(endpoint, { background, loadingText, ...options } = {}) {
     const finish = beginLoading({ background, message: loadingText || loadingMessage(endpoint, options.method) });
     try {
-        return await request(endpoint, options);
+        return await request(endpoint, { ...options, background });
     } finally {
         finish();
     }
 }
 
-async function request(endpoint, { responseType, ...options }) {
+async function request(endpoint, { responseType, background, ...options }) {
     const version = sessionVersion;
     const headers = new Headers(options.headers);
+    if (background) headers.set('X-DMap-Background', '1');
     if (session) headers.set('Authorization', 'Bearer ' + session.accessToken);
     let body = options.body;
     if (body && !(body instanceof FormData) && typeof body === 'object') {
