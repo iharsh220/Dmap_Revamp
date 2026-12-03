@@ -167,6 +167,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
             ]),
             fieldTable('Project details', [
                 ['Priority', priority], ['Requested on', formatDate(data.requested_at)],
+                ['Requested delivery date', formatDate(data.requested_delivery_date)],
                 ['Deadline', formatDate(latestDeadline(data.tasks)) || 'Project acceptance pending'],
                 ['Request type', data.request_type], ['Project type', data.project_type], ['Brand', data.brand],
                 ['Description', data.description], ['Output devices', brief.output_devices],

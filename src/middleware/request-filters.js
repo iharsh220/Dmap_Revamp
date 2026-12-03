@@ -20,7 +20,7 @@ function requestFilters(req, _res, next) {
     if (priority && !priorities.includes(priority)) throw badRequest('Select a valid priority.');
     if (!['newest', 'oldest'].includes(sort)) throw badRequest('Select a valid sort order.');
     req.requestFilters = {
-        status, projectStatuses: tab ? projectTabs[tab] : null, priority, sort,
+        status, tab, projectStatuses: tab ? projectTabs[tab] : null, priority, sort,
         page: readId(query, 'page') || 1,
         limit: Math.min(readId(query, 'limit') || 15, 50),
         search: readText(query, 'search', 100),

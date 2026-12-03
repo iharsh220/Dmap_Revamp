@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { badRequest, readText, readId } = require('../../middleware/validation');
 const { priorities, requestFilters } = require('../../middleware/request-filters');
+const { planningOptions, validateDeliveryDate } = require('./planning');
 const workRequestService = require('./service');
 const { listRequests } = require('./repository');
 const requireRequesterEligibility = require('../../middleware/requester-eligibility');
@@ -16,7 +17,9 @@ function validateCreate(req, _res, next) {
     const projectType = readId(body, 'project_id');
     const priority = readText(body, 'priority', 10) || 'medium';
     if (!priorities.includes(priority)) throw badRequest('Select a valid priority.');
-    req.requestInput = { body, project, brand, description, remarks, requestType, projectType, priority };
+    const requestedAt = new Date();
+    const deliveryDate = validateDeliveryDate(readText(body, 'requested_delivery_date', 10, true), priority, requestedAt);
+    req.requestInput = { body, project, brand, description, remarks, requestType, projectType, priority, deliveryDate, requestedAt };
     next();
 }
 
@@ -25,7 +28,7 @@ function requestRoutes({ db, models, uploadDir }) {
     const service = workRequestService({ db, models, uploadDir });
     const upload = multer({
         storage: multer.memoryStorage(),
-        limits: { files: 5, fileSize: 10 * 1024 * 1024, fields: 8, fieldSize: 65536, parts: 13 }
+        limits: { files: 5, fileSize: 10 * 1024 * 1024, fields: 9, fieldSize: 65536, parts: 15 }
     });
 
     router.get('/request-types', async (_req, res) => {
@@ -49,7 +52,7 @@ function requestRoutes({ db, models, uploadDir }) {
         const rows = await models.BriefOption.findAll({ attributes: ['type', 'category'], order: [['category', 'ASC']], raw: true });
         const data = Object.fromEntries(['output_devices', 'target_audience'].map(type =>
             [type, rows.filter(row => row.type === type).map(row => row.category)]));
-        res.json({ success: true, data });
+        res.json({ success: true, data: { ...data, planning: planningOptions() } });
     });
 
     router.get('/work-requests/my-requests', requestFilters, async (req, res) => {

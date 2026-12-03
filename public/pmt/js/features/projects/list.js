@@ -5,7 +5,7 @@ import { countUp } from '../../core/effects.js';
 import { debounce, daysUntil } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
-import { segmentBar, projectCallout, dateChip, latestDeadline, quickFilters, inReview } from './shared.js';
+import { segmentBar, projectCallout, dateChip, latestDeadline, quickFilters, needsPmtReview } from './shared.js';
 import { projectListView, taskList } from './project-list-view.js';
 
 const tabs = { inprogress: 'In Progress', pending: 'Pending' };
@@ -25,7 +25,7 @@ export function projectCard(project, { index = 0, showOwner = false } = {}) {
         expand.setAttribute('aria-expanded', String(isOpen));
         expand.replaceChildren(icon(isOpen ? 'minus' : 'plus'));
     });
-    const card = h('li', { class: 'project-card spot', style: { '--i': index }, tabindex: '0', role: 'link', 'aria-label': 'Open ' + project.project_name,
+    const card = h('li', { class: 'project-card spot' + (needsPmtReview(project) ? ' project-needs-review' : ''), style: { '--i': index }, tabindex: '0', role: 'link', 'aria-label': 'Open ' + project.project_name,
         onclick: open, onkeydown: e => { if (e.key === 'Enter' && e.target === card) open(); } },
     h('div', { class: 'pc-head' }, expand, icon('project', 'project-ico'),
         h('div', { class: 'pc-title' }, h('h3', {}, project.project_name),
@@ -77,7 +77,7 @@ export function renderProjects(page, query) {
     const kpis = h('div', { class: 'kpis' },
         kpi('inprogress', 'In progress', 'trend', 'violet', 'Accepted & running'),
         kpi('pending', 'Pending', 'clock', 'amber', 'Awaiting acceptance'),
-        kpi('review', 'Need your approval', 'alert', 'rose', 'Output ready to review'),
+        kpi('review', 'Need your approval', 'alert', 'rose', 'Projects with output to review'),
         kpi('due', 'Due this week', 'calendar', 'cyan', 'Tasks due in 7 days'));
     const hero = h('section', { class: 'hero' },
         h('div', { class: 'hero-copy' },
@@ -104,7 +104,7 @@ export function renderProjects(page, query) {
             const values = {
                 inprogress: active.pagination?.total ?? active.data.length,
                 pending: pending.pagination?.total ?? pending.data.length,
-                review: tasks.filter(inReview).length,
+                review: active.data.filter(needsPmtReview).length,
                 due: tasks.filter(t => { const d = daysUntil(t.deadline); return t.status !== 'completed' && d !== null && d >= 0 && d <= 7; }).length
             };
             for (const [key, value] of Object.entries(values)) countUp(kpis.querySelector('[data-kpi="' + key + '"] .kpi-num'), value);

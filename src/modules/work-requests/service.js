@@ -26,7 +26,7 @@ async function readBrief(body, BriefOption, transaction) {
 function workRequestService({ db, models, uploadDir }) {
     const { WorkRequest, ProjectReference, BriefOption, RequestManager, ActivityLog, Attachment } = models;
     async function create(user, input, files = []) {
-        const { project, brand, description, remarks, requestType, projectType, priority, body } = input;
+        const { project, brand, description, remarks, requestType, projectType, priority, deliveryDate, requestedAt, body } = input;
         const savedFiles = [];
         let requestIdAwaitingCommit = null;
         try {
@@ -41,14 +41,14 @@ function workRequestService({ db, models, uploadDir }) {
                 const brief = await readBrief(body, BriefOption, transaction);
                 const inputData = {
                     project_name: project, brand, request_type_id: requestType, project_id: projectType,
-                    description, priority, remarks
+                    description, priority, remarks, requested_delivery_date: deliveryDate
                 };
                 const request = await WorkRequest.create({
                     ...inputData, about_project: brief, user_id: user.id,
-                    status: 'pending', requested_at: new Date(), notification_alert: 1
+                    status: 'pending', requested_at: requestedAt, notification_alert: 1
                 }, { transaction });
                 const log = activityLogger(ActivityLog, request.id, user, transaction);
-                await log('created', { toStatus: request.status, details: { ...inputData, brief } });
+                await log('created', { toStatus: request.status, details: { ...inputData, brief, requested_at: requestedAt.toISOString() } });
                 const now = new Date();
                 await RequestManager.bulkCreate(managers.map(manager => ({
                     work_request_id: request.id, manager_id: manager.id, assigned_at: now

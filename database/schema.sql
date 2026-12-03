@@ -270,6 +270,7 @@ CREATE TABLE work_requests (
   status ENUM('draft','pending','deferred','accepted','assigned','in_progress','completed','rejected','cancelled') NOT NULL DEFAULT 'pending',
   remarks TEXT NULL,
   requested_at DATETIME NULL,
+  requested_delivery_date DATE NULL,
   completed_at DATETIME NULL,
   needs_attention TINYINT(1) NOT NULL DEFAULT 0,
   is_deleted TINYINT(1) NOT NULL DEFAULT 0,

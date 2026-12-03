@@ -1,7 +1,7 @@
 import { h, icon } from '../../core/dom.js';
 import { responsiveList } from '../../core/responsive-list.js';
 import { label, formatDate } from '../../core/format.js';
-import { dateChip, latestDeadline, projectCallout, statusPill, inReview } from './shared.js';
+import { dateChip, latestDeadline, projectCallout, statusPill, inReview, needsPmtReview } from './shared.js';
 
 export function taskList(tasks) {
     return h('ul', { class: 'card-tasks' }, tasks.map(task => h('li', { dataset: { state: task.status } },
@@ -43,9 +43,10 @@ export function projectListView({ card, kind = 'projects' }) {
         const completed = tasks.filter(task => task.status === 'completed').length;
         const progress = h('small', {}, showTasks ? completed + ' / ' + tasks.length + ' complete' : 'No tasks shared yet');
         const date = closed ? formatDate(project.requested_at) : dateChip(latestDeadline(tasks));
-        const main = h('tr', {},
+        const review = !closed && !team && needsPmtReview(project);
+        const main = h('tr', { class: review ? 'project-needs-review' : null },
             identity, team ? h('td', {}, project['requester.name'] || '—') : null,
-            h('td', {}, closed || team || (!tasks.length && project.status !== 'pending')
+            h('td', {}, closed || team || (!review && !tasks.length && project.status !== 'pending')
                 ? statusPill(project.status) : projectCallout({ ...project, tasks })),
             closed ? null : h('td', {}, progress),
             h('td', {}, date || '—'));

@@ -24,18 +24,25 @@
 .choice-card:has(input:checked) .tick { background: var(--grad); border-color: transparent; color: var(--on-brand); transform: scale(1.15); }
 .choice-card:has(input:focus-visible) { box-shadow: var(--ring); }
 
-.plan-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.plan-card { position: relative; display: grid; gap: 8px; padding: 20px; border-radius: 20px; cursor: pointer; background: var(--field); border: 1px solid var(--border); transition: all .3s var(--ease); }
-.plan-card input { position: absolute; opacity: 0; }
-.plan-card small { color: var(--muted); font-size: .84rem; }
-.plan-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: var(--ok); background: var(--ok-bg); transition: transform .4s var(--spring); }
-.plan-card.tone-1 .plan-icon { background: var(--accent-soft); color: var(--accent); }
-.plan-card.tone-2 .plan-icon { background: var(--danger-bg); color: var(--danger); }
-.plan-card:hover { transform: translateY(-3px); border-color: var(--border-strong); }
-.plan-card:has(input:checked) { border-color: var(--accent-line); box-shadow: var(--glow); background: var(--accent-soft); }
-.plan-card:has(input:checked) .plan-icon { transform: scale(1.12) rotate(-8deg); }
-.plan-card.tone-2:has(input:checked) { border-color: rgba(251, 113, 133, .5); box-shadow: 0 0 0 1px rgba(251, 113, 133, .4), 0 18px 40px -18px rgba(244, 63, 94, .7); background: var(--danger-bg); }
-.plan-card:has(input:focus-visible) { box-shadow: var(--ring); }
+.planning-picker { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--field); }
+.planning-picker > summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 48px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.planning-picker > summary::-webkit-details-marker { display: none; }
+.planning-picker[open] > summary .icon { transform: rotate(180deg); }
+.planning-options { display: grid; border-top: 1px solid var(--border); }
+.planning-option { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; }
+.planning-option + .planning-option { border-top: 1px solid var(--border); }
+.planning-option:hover, .planning-option:has(input:checked) { background: var(--accent-soft); }
+.planning-option input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.planning-option strong, .planning-option small { display: block; }
+.planning-option small { color: var(--muted); font-size: .8rem; }
+.planning-earliest { text-align: right; white-space: nowrap; }
+.planning-earliest time { color: var(--accent); font-weight: 650; }
+.request-form input[type=date] { width: 100%; min-width: 0; }
+@media (max-width: 480px) {
+  .planning-option { grid-template-columns: auto minmax(0, 1fr); }
+  .planning-earliest { grid-column: 2; text-align: left; }
+}
+
 
 .dropzone {
   position: relative; display: grid; justify-items: center; gap: 8px; padding: 34px 20px; border-radius: 22px; text-align: center; overflow: hidden;
@@ -54,4 +61,4 @@
   position: sticky; bottom: 14px; z-index: 10; display: grid; grid-template-columns: 1fr 2fr; gap: 12px; padding: 10px; border-radius: 22px;
   background: var(--surface-strong); border: 1px solid var(--border-strong); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: var(--shadow-lg);
 }
-@media (max-width: 860px) { .form-card { padding: 18px; } .plan-cards { grid-template-columns: 1fr; } .form-actions { bottom: 80px; } }
+@media (max-width: 860px) { .form-card { padding: 18px; } .form-actions { bottom: 80px; } }

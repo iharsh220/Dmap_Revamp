@@ -58,7 +58,7 @@ function defineModels(db) {
         user_id: field(T.INTEGER.UNSIGNED, 'requester_id'), project_name: field(T.STRING(255), 'title'), brand: T.STRING(100),
         request_type_id: T.INTEGER.UNSIGNED, project_id: field(T.INTEGER.UNSIGNED, 'project_type_id'),
         description: T.TEXT, about_project: field(T.JSON, 'brief'), priority: T.STRING(10), status: T.STRING(20),
-        remarks: T.TEXT, requested_at: T.DATE, completed_at: T.DATE,
+        remarks: T.TEXT, requested_at: T.DATE, requested_delivery_date: T.DATEONLY, completed_at: T.DATE,
         notification_alert: field(T.TINYINT, 'needs_attention'), is_deleted: T.TINYINT, created_at: T.DATE, updated_at: T.DATE
     });
     WorkRequest.belongsTo(User, { as: 'requester', foreignKey: 'user_id' });

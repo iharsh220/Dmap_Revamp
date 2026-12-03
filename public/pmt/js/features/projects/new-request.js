@@ -2,7 +2,7 @@ import { localFilePreview } from './file-preview.js';
 // New Work Request: same fields and rules as the reference form, with a confirmation step.
 import { h, icon } from '../../core/dom.js';
 import { api } from '../../core/api.js';
-import { words, bytes } from '../../core/format.js';
+import { words, bytes, formatDate } from '../../core/format.js';
 import { toast, modal } from '../../core/ui.js';
 import { navigate } from '../../router.js';
 
@@ -11,12 +11,14 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const plans = [
     ['low', 'Visionary Request', 'Planned well in advance with clear intent.'],
     ['medium', 'Well-timed Request', 'Submitted with adequate notice for smooth delivery.'],
-    ['high', 'Rushed Request', 'Requires urgent turnaround. Manager will be notified.']
+    ['high', 'Rushed Request', 'Requires urgent turnaround.'],
+    ['critical', 'Delayed Request', 'Submitted late, affecting timelines.']
 ];
 
 export function renderNewRequest(page) {
     let files = [];
     let projectVersion = 0;
+    let planning = {};
     const errors = new Map();
 
     const name = h('input', { name: 'project_name', maxlength: 255, required: true, placeholder: 'E.g., Q4 Campaign Creatives, Product Launch Video' });
@@ -31,9 +33,47 @@ export function renderNewRequest(page) {
     const projectType = h('select', { name: 'project_id', required: true, disabled: true }, h('option', { value: '' }, 'Select a type of work first'));
     const devices = h('div', { class: 'check-pills' });
     const audiences = h('div', { class: 'check-pills' });
-    const planCards = h('div', { class: 'plan-cards', role: 'radiogroup', 'aria-label': 'How planned is your request' }, plans.map(([value, title, text], i) =>
-        h('label', { class: 'plan-card tone-' + i }, h('input', { type: 'radio', name: 'priority', value, required: true }),
-            h('span', { class: 'plan-icon' }, icon(['calendar', 'clock', 'alert'][i])), h('strong', {}, title), h('small', {}, text))));
+    const planningOptions = h('div', { class: 'planning-options', role: 'radiogroup', 'aria-label': 'How planned is your request?' });
+    const selectedPlan = h('span', {}, 'Select request planning');
+    const planPicker = h('details', { class: 'planning-picker' },
+        h('summary', {}, selectedPlan, icon('chevron')), planningOptions);
+    const deliveryDate = h('input', { type: 'date', name: 'requested_delivery_date', required: true, disabled: true,
+        'aria-label': 'Requested delivery date', 'aria-describedby': 'delivery-date-hint' });
+    const dateHint = h('small', { class: 'hint', id: 'delivery-date-hint' }, 'Choose a planning option first.');
+    const priorityValue = () => form.querySelector('[name=priority]:checked')?.value;
+
+    function updateDate() {
+        const option = planning[priorityValue()];
+        deliveryDate.disabled = !option;
+        deliveryDate.min = option?.earliest_date || '';
+        dateHint.textContent = option
+            ? 'Earliest available date: ' + formatDate(option.earliest_date) + '. Select a weekday.'
+            : 'Choose a planning option first.';
+    }
+
+    function drawPlanning(options) {
+        const current = priorityValue();
+        planning = options || {};
+        planningOptions.replaceChildren(...plans.flatMap(([value, title, text]) => {
+            const option = planning[value];
+            if (!option) return [];
+            return [h('label', { class: 'planning-option' },
+                h('input', { type: 'radio', name: 'priority', value, checked: value === current, onchange: () => {
+                    selectedPlan.textContent = title;
+                    updateDate();
+                    deliveryDate.value = option.earliest_date;
+                    sync();
+                }, onclick: () => {
+                    planPicker.open = false;
+                    planPicker.querySelector('summary').focus();
+                } }),
+                h('span', {}, h('strong', {}, title), h('small', {}, text)),
+                h('span', { class: 'planning-earliest' }, h('small', {}, option.working_days + ' working days'),
+                    h('time', { datetime: option.earliest_date }, formatDate(option.earliest_date))))];
+        }));
+        updateDate();
+    }
+
     const fileInput = h('input', { type: 'file', multiple: true, id: 'files', class: 'visually-hidden',
         accept: 'image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip' });
     const fileList = h('ul', { class: 'file-list' });
@@ -62,7 +102,9 @@ export function renderNewRequest(page) {
             fieldBox('Whom are you targeting?', 'audience', audiences)),
         section(4, 'Briefs & references',
             h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Upload briefs, references, designs or inspirations'), drop, fileList)),
-        section(5, 'How planned is your request?', fieldBox('Choose one', 'plan', planCards)),
+        section(5, 'How planned is your request?',
+            fieldBox('Request planning', 'plan', planPicker),
+            fieldBox('Requested delivery date', 'delivery', deliveryDate, dateHint)),
         h('div', { class: 'form-actions' },
             h('button', { type: 'button', class: 'btn ghost lg', onclick: () => navigate('/projects') }, 'Cancel'), submit));
 
@@ -70,6 +112,14 @@ export function renderNewRequest(page) {
         h('header', { class: 'page-head' }, h('div', {}, h('h1', {}, 'New Work Request'), h('p', {}, 'Give the creative team a clear brief.')),
             h('a', { class: 'icon-btn', href: '#/projects', 'aria-label': 'Close' }, icon('close'))),
         form);
+
+    function dateError() {
+        if (deliveryDate.disabled) return '';
+        if (!deliveryDate.value) return 'Select a requested delivery date.';
+        if (deliveryDate.validity.rangeUnderflow) return 'Choose a date on or after ' + formatDate(deliveryDate.min) + '.';
+        const day = new Date(deliveryDate.value + 'T00:00:00Z').getUTCDay();
+        return day === 0 || day === 6 ? 'Choose a weekday for the requested delivery date.' : '';
+    }
 
     function checks() {
         const count = words(description.value);
@@ -81,7 +131,8 @@ export function renderNewRequest(page) {
             project: projectType.value ? '' : 'Select the project type.',
             devices: form.querySelector('[name=output_devices]:checked') ? '' : 'Select at least one place to publish.',
             audience: form.querySelector('[name=target_audience]:checked') ? '' : 'Select at least one audience.',
-            plan: form.querySelector('[name=priority]:checked') ? '' : 'Choose how planned this request is.'
+            plan: priorityValue() ? '' : 'Choose how planned this request is.',
+            delivery: dateError()
         };
     }
 
@@ -167,6 +218,8 @@ export function renderNewRequest(page) {
                 h('strong', {}, item.title), item.text ? h('small', {}, item.text) : null, h('span', { class: 'tick' }, icon('check')))));
             pills(devices, 'output_devices', brief.data.output_devices);
             pills(audiences, 'target_audience', brief.data.target_audience);
+            drawPlanning(brief.data.planning);
+            sync();
         } catch (error) {
             if (error.stale) return;
             workTypes.replaceChildren(h('div', { class: 'inline-error' }, error.message, ' ',
@@ -189,6 +242,7 @@ export function renderNewRequest(page) {
                 h('div', { class: 'kv-row' }, h('dt', {}, 'Type of work'), h('dd', {}, work + ' · ' + projectType.selectedOptions[0].textContent)),
                 h('div', { class: 'kv-row' }, h('dt', {}, 'Brand'), h('dd', {}, brand.value.trim())),
                 h('div', { class: 'kv-row' }, h('dt', {}, 'Planning'), h('dd', {}, plan[1])),
+                h('div', { class: 'kv-row' }, h('dt', {}, 'Requested delivery date'), h('dd', {}, formatDate(deliveryDate.value))),
                 h('div', { class: 'kv-row' }, h('dt', {}, 'Attachments'), h('dd', {}, files.length ? files.length + ' file(s)' : 'None'))),
             actions: [{ label: 'Back to brief' }, { label: 'Submit request', class: 'btn primary', onClick: close => send(close, footer.lastChild) }] });
     });
@@ -202,7 +256,8 @@ export function renderNewRequest(page) {
         data.set('brand', brand.value.trim());
         data.set('request_type_id', form.querySelector('[name=request_type_id]:checked').value);
         data.set('project_id', projectType.value);
-        data.set('priority', form.querySelector('[name=priority]:checked').value);
+        data.set('priority', priorityValue());
+        data.set('requested_delivery_date', deliveryDate.value);
         data.set('about_project', JSON.stringify({
             output_devices: [...form.querySelectorAll('[name=output_devices]:checked')].map(i => i.value),
             target_audience: [...form.querySelectorAll('[name=target_audience]:checked')].map(i => i.value)

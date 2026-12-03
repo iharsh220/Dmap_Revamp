@@ -20,7 +20,7 @@ function projectRoutes(models, access) {
     router.get('/projects/:id', async (req, res) => {
         const id = readId(req.params, 'id', true);
         const { project, own } = await visibleProject(req, id, ['project_name', 'priority', 'brand', 'description', 'remarks',
-            'about_project', 'requested_at', 'request_type_id', 'project_id']);
+            'about_project', 'requested_at', 'requested_delivery_date', 'request_type_id', 'project_id']);
         const [requester, requestType, projectType, briefFiles, managerLinks, requesterDivisions, taskRows] = await Promise.all([
             User.findByPk(project.user_id, { attributes: ['name', 'email'], raw: true }),
             RequestType.findByPk(project.request_type_id, { attributes: ['request_type'], raw: true }),
@@ -86,8 +86,8 @@ function projectRoutes(models, access) {
         res.json({ success: true, data: {
             id: project.id, project_name: project.project_name, status: project.status, priority: project.priority,
             brand: project.brand, description: project.description, remarks: project.remarks, requested_at: project.requested_at,
-            brief: parseJson(project.about_project), own,
-            requester: { name: requester?.name?.trim() || null, email: own ? requester?.email : null, divisions: requesterDivisions.map(row => row.name) },
+            requested_delivery_date: project.requested_delivery_date, brief: parseJson(project.about_project), own,
+            requester: { name: requester?.name?.trim() || null, email: requester?.email?.trim() || null, divisions: requesterDivisions.map(row => row.name) },
             request_type: requestType?.request_type || null, project_type: projectType?.project_type || null,
             managers: managers.map(row => row.name?.trim()).filter(Boolean),
             files: briefFiles.map(file => ({ id: file.id, name: file.file_name, size: file.size_bytes, mime_type: file.mime_type })),

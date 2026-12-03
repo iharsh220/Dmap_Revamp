@@ -3,6 +3,7 @@ import { h, icon } from '../../core/dom.js';
 import { formatDate, label, daysUntil } from '../../core/format.js';
 
 export const inReview = task => task.review_stage === 'pm_review';
+export const needsPmtReview = project => project.needs_pmt_review ?? (project.tasks || []).some(task => task.shared_with_pmt_at && inReview(task));
 
 export function latestDeadline(tasks = []) {
     return tasks.map(task => task.deadline).filter(Boolean).sort().at(-1) || null;
@@ -21,9 +22,8 @@ export function segmentBar(tasks = [], { compact = false } = {}) {
 /** Status callout shown on project cards, matching the reference wording. */
 export function projectCallout(project) {
     const tasks = project.tasks || [];
-    const reviews = tasks.filter(inReview).length;
     if (project.status === 'pending') return h('span', { class: 'pill warn' }, icon('clock'), 'Awaiting manager acceptance');
-    if (reviews) return h('span', { class: 'pill danger' }, icon('alert'), 'Task completed, require approval (' + reviews + (reviews === 1 ? ' task)' : ' tasks)'));
+    if (needsPmtReview(project)) return h('span', { class: 'pill danger' }, icon('alert'), 'Needs your review');
     if (project.status === 'completed') return h('span', { class: 'pill ok' }, icon('checkCircle'), 'Completed');
     if (project.status === 'cancelled' || project.status === 'rejected') return h('span', { class: 'pill muted' }, label(project.status));
     if (!tasks.length) return h('span', { class: 'pill info' }, 'Waiting for tasks');
@@ -53,5 +53,5 @@ export const quickFilters = {
         return task.status !== 'completed' && days !== null && days >= 0 && days <= 7;
     })],
     active: ['In Progress', project => (project.tasks || []).some(task => task.status === 'in_progress')],
-    review: ['Review Pending By Client', project => (project.tasks || []).some(inReview)]
+    review: ['Review Pending By Client', needsPmtReview]
 };

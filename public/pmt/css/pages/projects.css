@@ -88,3 +88,11 @@
   .kpi { padding: 14px; } .kpi-num { font-size: 1.7rem; } .kpi small { display: none; }
 }
 
+
+.project-card.project-needs-review {
+  border: 1px solid var(--danger);
+  background: linear-gradient(135deg, var(--danger-bg), transparent 75%), var(--surface);
+}
+.data-table tbody tr.project-needs-review,
+.data-table tbody tr.project-needs-review:hover { background: var(--danger-bg); }
+.data-table tr.project-needs-review > td:first-child { box-shadow: inset 3px 0 var(--danger); }

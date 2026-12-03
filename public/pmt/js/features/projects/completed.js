@@ -16,7 +16,7 @@ export function renderCompleted(page) {
     const more = h('button', { type: 'button', class: 'btn ghost block', hidden: true, onclick: () => load(pageNo + 1) }, 'Load more');
     page.append(h('header', { class: 'page-head' },
         h('a', { class: 'icon-btn', href: '#/profile', 'aria-label': 'Back to profile' }, icon('back')),
-        h('div', {}, h('h1', {}, 'Completed Projects'), h('p', {}, 'Delivered and closed requests.'))), list.element, more);
+        h('div', {}, h('h1', {}, 'Completed Projects'), h('p', {}, 'Completed and cancelled requests.'))), list.element, more);
 
     function card(p, i) {
         return h('li', { class: 'compact-card spot', style: { '--i': i }, tabindex: '0', role: 'link',
@@ -33,7 +33,7 @@ export function renderCompleted(page) {
             if (mine !== version) return;
             records = target === 1 ? result.data : records.concat(result.data);
             if (records.length) list.show(records);
-            else list.feedback(h('li', { class: 'empty-li' }, emptyState('No completed projects yet', 'Finished requests will be listed here.', 'checkCircle')));
+            else list.feedback(h('li', { class: 'empty-li' }, emptyState('No closed projects yet', 'Completed and cancelled requests will appear here.', 'checkCircle')));
             pageNo = target;
             more.hidden = target >= (result.pagination?.total_pages || 1);
         } catch (error) {
