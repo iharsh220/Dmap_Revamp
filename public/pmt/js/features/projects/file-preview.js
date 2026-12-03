@@ -60,10 +60,15 @@ export function localFilePreview(file) {
     return type ? previewButton(file.name, async () => file.slice(0, file.size, type)) : null;
 }
 
+export function attachmentPreview(file, projectId) {
+    if (!typeFromName(file.name) && !Object.values(types).includes(file.mime_type)) return null;
+    return previewButton(file.name, signal =>
+        api('workspace/projects/' + encodeURIComponent(projectId) + '/files/' + encodeURIComponent(file.id) + '/preview',
+            { responseType: 'blob', signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]) }));
+}
+
 export function attachmentList(files, projectId) {
     return h('ul', { class: 'files' }, files.map(file => h('li', {},
         icon('file'), h('span', { title: file.name }, file.name), h('small', {}, bytes(file.size)),
-        typeFromName(file.name) || Object.values(types).includes(file.mime_type) ? previewButton(file.name, signal =>
-            api('workspace/projects/' + encodeURIComponent(projectId) + '/files/' + encodeURIComponent(file.id) + '/preview',
-                { responseType: 'blob', signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]) })) : null)));
+        attachmentPreview(file, projectId))));
 }

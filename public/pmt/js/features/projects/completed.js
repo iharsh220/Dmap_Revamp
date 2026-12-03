@@ -21,7 +21,7 @@ export function renderCompleted(page) {
     function card(p, i) {
         return h('li', { class: 'compact-card spot', style: { '--i': i }, tabindex: '0', role: 'link',
             onclick: () => navigate('/projects/' + p.id), onkeydown: e => { if (e.key === 'Enter') navigate('/projects/' + p.id); } },
-        h('span', { class: 'cc-icon' }, icon('checkCircle')),
+        h('span', { class: 'cc-icon' }, icon('project', 'project-ico')),
         h('div', { class: 'cc-text' }, h('strong', {}, p.project_name), h('small', {}, [p.brand, formatDate(p.requested_at)].filter(Boolean).join(' · '))),
         statusPill(p.status), icon('arrow', 'go'));
     }

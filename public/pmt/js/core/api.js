@@ -1,5 +1,5 @@
 // Session storage and authenticated API client.
-import { beginLoading } from './loader.js';
+import { beginLoading, loadingMessage } from './loader.js';
 const sessionKey = 'dmap.pmt.session';
 const apiBase = new URL('../api/', location.href);
 let session = null;
@@ -24,8 +24,8 @@ export function endSession(reason = '') {
     for (const handler of signOutHandlers) handler(reason);
 }
 
-export async function api(endpoint, { background, ...options } = {}) {
-    const finish = beginLoading({ background });
+export async function api(endpoint, { background, loadingText, ...options } = {}) {
+    const finish = beginLoading({ background, message: loadingText || loadingMessage(endpoint, options.method) });
     try {
         return await request(endpoint, options);
     } finally {

@@ -27,7 +27,7 @@ export function projectCard(project, { index = 0, showOwner = false } = {}) {
     });
     const card = h('li', { class: 'project-card spot', style: { '--i': index }, tabindex: '0', role: 'link', 'aria-label': 'Open ' + project.project_name,
         onclick: open, onkeydown: e => { if (e.key === 'Enter' && e.target === card) open(); } },
-    h('div', { class: 'pc-head' }, expand,
+    h('div', { class: 'pc-head' }, expand, icon('project', 'project-ico'),
         h('div', { class: 'pc-title' }, h('h3', {}, project.project_name),
             h('small', {}, [showOwner && project['requester.name'], project.brand].filter(Boolean).join(' · ') || '#' + project.id)),
         dateChip(latestDeadline(tasks) || project.requested_at)),

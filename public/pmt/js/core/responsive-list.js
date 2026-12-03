@@ -1,5 +1,12 @@
 import { h } from './dom.js';
 
+export function dataTable(label, columns, rows) {
+    return h('div', { class: 'table-surface', role: 'region', 'aria-label': label, tabindex: '0' },
+        h('table', { class: 'data-table', 'aria-label': label },
+            h('thead', {}, h('tr', {}, columns.map(title => h('th', { scope: 'col' }, title)))),
+            h('tbody', {}, rows)));
+}
+
 /** Render one presentation at a time so each record has a single set of controls. */
 export function responsiveList({ columns, card, row, label, cardClass = 'card-list' }) {
     const element = h('div', { class: 'responsive-results' });
@@ -9,10 +16,7 @@ export function responsiveList({ columns, card, row, label, cardClass = 'card-li
     function draw() {
         if (!records) return;
         if (wide.matches) {
-            element.replaceChildren(h('div', { class: 'table-surface' },
-                h('table', { class: 'data-table', 'aria-label': label },
-                    h('thead', {}, h('tr', {}, columns.map(title => h('th', { scope: 'col' }, title)))),
-                    h('tbody', {}, records.flatMap(row)))));
+            element.replaceChildren(dataTable(label, columns, records.flatMap(row)));
         } else {
             element.replaceChildren(h('ul', { class: cardClass }, records.map(card)));
         }

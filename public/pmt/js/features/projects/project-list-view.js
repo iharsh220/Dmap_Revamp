@@ -5,7 +5,7 @@ import { dateChip, latestDeadline, projectCallout, statusPill, inReview } from '
 
 export function taskList(tasks) {
     return h('ul', { class: 'card-tasks' }, tasks.map(task => h('li', { dataset: { state: task.status } },
-        h('span', { class: 'dot' }), h('span', { class: 'ct-name' }, task.name),
+        icon('task', 'task-ico'), h('span', { class: 'dot', 'aria-hidden': 'true' }), h('span', { class: 'ct-name' }, task.name),
         inReview(task) ? h('span', { class: 'pill danger xs' }, 'Needs approval') : h('small', {}, label(task.status)))));
 }
 
@@ -36,7 +36,7 @@ export function projectListView({ card, kind = 'projects' }) {
                 event.currentTarget.replaceChildren(icon(details.hidden ? 'plus' : 'minus'));
             }
         }, icon('plus')) : null;
-        const identity = h('td', {}, h('div', { class: 'table-project' }, expand,
+        const identity = h('td', {}, h('div', { class: 'table-project' }, expand, icon('project', 'project-ico'),
             h('div', {},
                 h('a', { class: 'table-link', href: path + project.id }, project.project_name),
                 project.brand ? h('small', {}, project.brand) : null)));

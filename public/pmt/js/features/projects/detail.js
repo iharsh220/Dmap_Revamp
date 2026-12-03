@@ -1,11 +1,12 @@
 // Project detail: Tasks, Change, Details & Resources and Output (PMT review) tabs.
 import { h, icon } from '../../core/dom.js';
 import { api } from '../../core/api.js';
-import { formatDate, label, dueLabel, words } from '../../core/format.js';
+import { formatDate, label, dueLabel, words, bytes } from '../../core/format.js';
 import { segmented, skeleton, emptyState, toast, modal } from '../../core/ui.js';
 import { navigate, setQuery } from '../../router.js';
-import { segmentBar, statusPill, dateChip, latestDeadline, inReview } from './shared.js';
-import { attachmentList } from './file-preview.js';
+import { statusPill, latestDeadline, inReview } from './shared.js';
+import { dataTable } from '../../core/responsive-list.js';
+import { attachmentList, attachmentPreview } from './file-preview.js';
 
 const tabNames = { tasks: 'Tasks', change: 'Change', details: 'Details & Resources', output: 'Output' };
 
@@ -55,7 +56,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
     function drawHead() {
         document.title = data.project_name + ' · DMap';
         const canReview = data.own && !team;
-        head.querySelector('.detail-title').replaceChildren(h('span', { class: 'title-icon' }, icon(team ? 'team' : 'sparkle')),
+        head.querySelector('.detail-title').replaceChildren(h('span', { class: 'title-icon' }, icon('project', 'project-ico')),
             h('div', { class: 'title-stack' }, h('h1', {}, data.project_name),
                 h('small', {}, ['Requested by ' + (data.requester.name || 'a teammate'), data.requester.divisions.join(', '), data.brand].filter(Boolean).join(' · '))),
             statusPill(data.status),
@@ -63,15 +64,12 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
                 : !canReview ? h('span', { class: 'pill muted view-only' }, icon('eye'), 'View only') : '');
         const done = data.tasks.filter(t => t.status === 'completed').length;
         const total = data.tasks.length;
-        const pct = total ? Math.round(done / total * 100) : 0;
         const pending = reviewItems().filter(inReview).length;
-        const ring = h('div', { class: 'ring', style: { '--p': pct }, role: 'img', 'aria-label': pct + '% of tasks complete' }, h('strong', {}, pct + '%'));
         summary.replaceChildren(
-            h('div', { class: 'stat spot ring-stat' }, ring, h('div', {}, h('small', {}, 'Progress'), h('strong', {}, done + ' of ' + total + ' tasks'))),
+            h('div', { class: 'stat' }, h('small', {}, 'Progress'), h('strong', {}, done + ' of ' + total + ' tasks')),
             h('div', { class: 'stat' }, h('small', {}, 'Deadline'), h('strong', {}, formatDate(latestDeadline(data.tasks)) || (data.status === 'pending' ? 'Acceptance pending' : 'Not set'))),
             h('div', { class: 'stat' + (pending ? ' alert' : '') }, h('small', {}, team ? 'Awaiting client review' : 'Awaiting your review'), h('strong', {}, String(pending))),
-            h('div', { class: 'stat' }, h('small', {}, 'Request type'), h('strong', {}, data.request_type || '—')),
-            total ? h('div', { class: 'stat wide' }, segmentBar(data.tasks, { compact: true })) : '');
+            h('div', { class: 'stat' }, h('small', {}, 'Request type'), h('strong', {}, data.request_type || '—')));
     }
 
     function drawTabs() {
@@ -89,83 +87,119 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         body.replaceChildren(view);
     }
 
+    function row(...cells) {
+        return h('tr', {}, cells.map(content => h('td', {}, content ?? '—')));
+    }
+
+    function itemName(iconName, iconClass, title, subtitle) {
+        return h('div', { class: 'table-project' }, icon(iconName, iconClass),
+            h('div', {}, h('strong', {}, title), subtitle ? h('small', {}, subtitle) : null));
+    }
+
+    function detailTable(title, columns, rows, className = '') {
+        const table = dataTable(title, columns, rows);
+        table.classList.add('project-detail-table');
+        if (className) table.classList.add(className);
+        return table;
+    }
+
+    function expandableRow(detailId, name, cells, content) {
+        const details = h('tr', { id: detailId, class: 'detail-table-drawer', hidden: true },
+            h('td', { colspan: cells.length + 1 }, content));
+        const toggle = h('button', {
+            type: 'button', class: 'detail-table-toggle', 'aria-expanded': 'false', 'aria-controls': detailId,
+            onclick: event => {
+                details.hidden = !details.hidden;
+                event.currentTarget.setAttribute('aria-expanded', String(!details.hidden));
+            }
+        }, name, icon('chevron', 'detail-table-chevron'));
+        return [row(toggle, ...cells), details];
+    }
+
+    function drawerFields(fields) {
+        return h('dl', {}, fields.filter(([, value]) => value).flatMap(([name, value]) => [
+            h('dt', {}, name), h('dd', {}, value)
+        ]));
+    }
+
     function drawTasks() {
         if (!data.tasks.length) return emptyState(data.status === 'pending' ? 'Waiting for manager acceptance' : 'No tasks yet', 'Tasks appear here once the creative manager plans the work.', 'clock');
-        return h('ul', { class: 'card-list' }, data.tasks.map((task, i) => {
+        return detailTable('Tasks', ['Task', 'Status', 'Deadline'], data.tasks.flatMap((task, index) => {
             const due = dueLabel(task);
-            const row = h('li', { class: 'task-row spot', style: { '--i': i }, dataset: { state: task.status } },
-                h('button', { type: 'button', class: 'task-main', 'aria-expanded': 'false', onclick: () => {
-                    const open = row.classList.toggle('open');
-                    row.querySelector('.task-main').setAttribute('aria-expanded', String(open));
-                } },
-                h('span', { class: 'task-ico' }, icon('sparkle')),
-                h('span', { class: 'task-text' }, h('strong', {}, task.name, h('span', { class: 'state-dot', title: label(task.status) })), h('small', {}, task.category || 'Task')),
-                h('span', { class: 'task-due' }, dateChip(task.deadline), h('small', { class: 'tone-' + due.tone }, due.text))),
-                h('div', { class: 'task-more' }, h('div', {},
-                    h('dl', { class: 'kv' }, h('dt', {}, 'Status'), h('dd', {}, label(task.status)), h('dt', {}, 'Review'), h('dd', {}, label(task.review_stage || 'not started'))),
-                    task.description ? h('p', { class: 'prose' }, task.description) : null)));
-            return row;
-        }));
+            const deadline = formatDate(task.deadline);
+            return expandableRow('task-detail-' + index,
+                itemName('task', 'task-ico', task.name, task.category),
+                [statusPill(task.status), deadline ? h('div', { class: 'task-table-deadline' }, h('strong', {}, deadline),
+                    task.status === 'completed' ? null : h('small', { class: 'tone-' + due.tone }, due.text)) : 'No deadline'],
+                drawerFields([['Review', label(task.review_stage || 'not started')], ['Description', task.description]]));
+        }), 'task-table-surface');
     }
 
     function drawChanges() {
-        if (!data.changes.length) return emptyState('No issues yet!', 'Change requests you raise from Output appear here.', 'checkCircle');
-        return h('ul', { class: 'card-list' }, data.changes.map((change, i) => h('li', { class: 'change-card spot', style: { '--i': i } },
-            h('div', { class: 'cc-head' }, h('strong', {}, (change.version ? change.version + ' · ' : '') + (change.task_name || 'Task')), statusPill(change.status || 'pending')),
-            h('p', { class: 'prose' }, change.description || 'No description'),
-            (change.reference_files || []).length ? attachmentList(change.reference_files, id) : null,
-            h('div', { class: 'cc-meta' }, change.category && h('span', {}, change.category), change.requester && h('span', {}, 'Raised by ' + change.requester),
-                h('span', {}, formatDate(change.created_at)), change.review_stage && h('span', { class: 'pill muted xs' }, label(change.review_stage))))));
+        if (!data.changes.length) return emptyState('No change requests yet', 'Change requests you raise from Output appear here.', 'checkCircle');
+        return detailTable('Change requests', ['Change', 'Status', 'Created on'], data.changes.flatMap((change, index) =>
+            expandableRow('change-detail-' + index,
+                itemName('edit', 'change-ico', change.task_name || 'Task',
+                    [change.version ? 'Change ' + change.version : 'Change request', change.category].filter(Boolean).join(' · ')),
+                [statusPill(change.status || 'pending'), formatDate(change.created_at) || null],
+                drawerFields([
+                    ['Review', change.review_stage ? label(change.review_stage) : null],
+                    ['Raised by', change.requester],
+                    ['Description', change.description || 'No description'],
+                    ['Files', change.reference_files?.length ? attachmentList(change.reference_files, id) : null]
+                ]))));
     }
 
-    function accordion(title, open, ...content) {
-        const panel = h('details', { class: 'accordion', open }, h('summary', {}, h('span', {}, title), icon('chevron')), h('div', { class: 'acc-body' }, content));
-        return panel;
-    }
-
-    function kv(name, value, extra) {
-        if (value == null || value === '' || (Array.isArray(value) && !value.length)) return null;
-        return h('div', { class: 'kv-row' }, h('dt', {}, name), h('dd', {}, Array.isArray(value) ? h('div', { class: 'tags' }, value.map(v => h('span', { class: 'tag' }, v))) : value), extra);
+    function fieldTable(title, fields) {
+        return h('section', { class: 'detail-table-group' }, h('h2', {}, title),
+            detailTable(title, ['Field', 'Value'], fields.map(([name, value]) => h('tr', {},
+                h('th', { scope: 'row' }, name),
+                h('td', {}, Array.isArray(value) ? value.join(', ') || '—' : value || '—'))), 'detail-field-table'));
     }
 
     function drawDetails() {
         const brief = data.brief || {};
-        const priority = h('span', { class: 'pill prio-' + data.priority }, label(data.priority));
+        const priority = data.priority ? h('span', { class: 'pill prio-' + data.priority }, label(data.priority)) : null;
         return h('div', { class: 'details-grid' },
-            accordion('PMT details', false, h('dl', { class: 'kv-list' },
-                kv('Client name', data.requester.name), kv('Division', data.requester.divisions.join(', ')), kv('Email address', data.requester.email),
-                kv('Creative managers', data.managers.join(', ')))),
-            accordion('Project details', true, h('dl', { class: 'kv-list' },
-                kv('Priority', priority), kv('Requested on', formatDate(data.requested_at)),
-                kv('Deadline', formatDate(latestDeadline(data.tasks)) || 'Project acceptance pending'),
-                kv('Request type', data.request_type), kv('Project type', data.project_type), kv('Brand', data.brand),
-                kv('Description', h('p', { class: 'prose' }, data.description)), kv('Output devices', brief.output_devices),
-                kv('Target audience', brief.target_audience), kv('Remarks', data.remarks))),
-            accordion('Resources', true, data.files.length ? attachmentList(data.files, id)
-                : h('p', { class: 'muted' }, data.own ? 'No attached files' : 'Attachments are visible to the requester only.')));
+            fieldTable('PMT details', [
+                ['Client name', data.requester.name], ['Division', data.requester.divisions],
+                ['Email address', data.requester.email], ['Creative managers', data.managers]
+            ]),
+            fieldTable('Project details', [
+                ['Priority', priority], ['Requested on', formatDate(data.requested_at)],
+                ['Deadline', formatDate(latestDeadline(data.tasks)) || 'Project acceptance pending'],
+                ['Request type', data.request_type], ['Project type', data.project_type], ['Brand', data.brand],
+                ['Description', data.description], ['Output devices', brief.output_devices],
+                ['Target audience', brief.target_audience], ['Remarks', data.remarks]
+            ]),
+            h('section', { class: 'detail-table-group' }, h('h2', {}, 'Resources'),
+                data.files.length ? detailTable('Resources', ['File', 'Size', 'Preview'], data.files.map(file =>
+                    row(itemName('file', 'project-ico', file.name), bytes(file.size) || null, attachmentPreview(file, id))), 'detail-resources-table')
+                    : h('p', { class: 'muted' }, data.own ? 'No attached files' : 'Attachments are visible to the requester only.')));
     }
 
     function drawOutput() {
         const items = reviewItems();
         if (!items.length) return emptyState('No output shared yet', 'When the manager shares finished work, you can approve it or request a change here.', 'inbox');
-        return h('ul', { class: 'card-list' }, items.map((item, i) => {
+        return detailTable('Shared output', ['Output', 'Review', 'Shared on'], items.flatMap((item, index) => {
             const pending = inReview(item);
-            const approved = item.review_stage === 'final_approved';
-            const actions = pending && data.own && !team ? h('div', { class: 'oc-actions' },
+            const change = item.kind === 'change';
+            const actions = pending && data.own && !team ? h('div', { class: 'table-actions output-actions' },
                 h('button', { type: 'button', class: 'btn soft-warn', onclick: () => requestChange(item) }, 'Request Change'),
                 h('button', { type: 'button', class: 'btn primary', onclick: () => approve(item) }, icon('check'), 'Approve')) : null;
-            return h('li', { class: 'output-card spot' + (pending ? ' pending' : ''), style: { '--i': i } },
-                h('div', { class: 'oc-head' },
-                    h('div', {}, h('h3', {}, h('span', { class: 'task-ico' }, icon('sparkle')), item.name, item.version ? h('span', { class: 'ver' }, item.version) : null,
-                        pending ? h('span', { class: 'badge-warn', title: 'Awaiting your review' }, '!') : null),
-                    h('small', {}, item.category || '')),
-                    dateChip(item.shared_at || item.updated_at)),
+            const state = item.review_stage === 'final_approved' ? h('span', { class: 'pill ok' }, icon('checkCircle'), 'Approved')
+                : pending ? h('span', { class: 'pill warn' }, icon('clock'), 'Needs review')
+                : h('span', { class: 'pill muted' }, label(item.review_stage || 'shared'));
+            const content = [
                 ...(item.links || []).map(url => h('a', { class: 'out-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, icon('link'), h('span', {}, url))),
                 (item.files || []).length ? attachmentList(item.files, id) : null,
-                item.notes ? h('p', { class: 'prose muted' }, item.notes) : null,
-                actions || h('div', { class: 'oc-state' }, approved ? h('span', { class: 'pill ok' }, icon('checkCircle'), 'Approved')
-                    : pending ? h('span', { class: 'pill warn' }, icon('clock'), 'Awaiting requester review')
-                    : h('span', { class: 'pill muted' }, label(item.review_stage || 'shared'))));
+                item.notes ? h('p', { class: 'prose' }, item.notes) : null
+            ].filter(Boolean);
+            return expandableRow('output-detail-' + index,
+                itemName(change ? 'edit' : 'task', change ? 'change-ico' : 'task-ico', change ? item.task_name || 'Task' : item.name,
+                    [change ? 'Change output' : 'Task output', item.category, item.version].filter(Boolean).join(' · ')),
+                [state, formatDate(item.shared_at || item.updated_at) || null],
+                h('div', { class: 'output-content' }, content.length ? content : h('p', { class: 'muted' }, 'No files, links or notes shared.'), actions));
         }));
     }
 
@@ -173,7 +207,7 @@ export function renderProjectDetail(page, id, query, { context = 'mine' } = {}) 
         button.disabled = true;
         button.classList.add('loading');
         try {
-            await api('workspace/projects/' + encodeURIComponent(id) + '/review', { method: 'POST', body: { kind: item.kind, item_id: String(item.id), decision, reason: reason || undefined } });
+            await api('workspace/projects/' + encodeURIComponent(id) + '/review', { method: 'POST', loadingText: decision === 'approve' ? 'Approving output…' : 'Sending change request…', body: { kind: item.kind, item_id: String(item.id), decision, reason: reason || undefined } });
             close();
             toast(decision === 'approve' ? 'Output approved.' : 'Change requested. The team has been notified.', 'success');
             await load();

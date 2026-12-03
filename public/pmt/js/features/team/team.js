@@ -31,6 +31,7 @@ export function renderTeam(page, query) {
         return h('li', { class: 'team-card spot', style: { '--i': i }, tabindex: '0', role: 'link', 'aria-label': 'Open ' + project.project_name,
             onclick: open, onkeydown: e => { if (e.key === 'Enter') open(); } },
         h('div', { class: 'tc-row' },
+            icon('project', 'project-ico'),
             h('span', { class: 'avatar sm' }, initials(owner || '?')),
             h('div', { class: 'tc-text' }, h('strong', {}, project.project_name), h('small', {}, owner)),
             h('div', { class: 'tc-side' }, project.brand ? h('span', { class: 'tag' }, project.brand) : null, statusPill(project.status)),

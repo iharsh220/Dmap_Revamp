@@ -255,6 +255,9 @@ select option { background: var(--surface-solid); color: var(--text); }
 
 /* ---------- Segment bar ---------- */
 .segments { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; height: 6px; }
+.project-ico { color: var(--accent); }
+.task-ico { color: var(--ok); }
+.change-ico { color: var(--warn); }
 .segments.compact { height: 4px; }
 .segments.placeholder { background: repeating-linear-gradient(90deg, var(--border) 0 14px, transparent 14px 20px); border-radius: 4px; }
 .segments li { flex: 1; border-radius: 4px; background: var(--border); overflow: hidden; position: relative; }
